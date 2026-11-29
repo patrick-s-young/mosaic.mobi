@@ -9,6 +9,7 @@ import env from './environment';
 import { NextFunction, Request, Response } from 'express';
 import failureLog from './MosaicServices/FailureLogService/FailureLogService';
 import RateLimiter from './MosaicServices/RateLimiter/RateLimiter';
+import fs from 'fs';
 
 const MINUTE = 60 * 1000;
 
@@ -43,6 +44,16 @@ app.use('/uploads',
   },
   express.static(`${env.getVolumnPath()}`, { setHeaders: setUploadCacheHeaders })
 );
+// for the container health check only; nginx doesn't route it. Healthy means
+// the server is answering and can write to the video volume.
+app.get('/health', (req: Request, res: Response) => {
+  try {
+    fs.accessSync(env.getVolumnPath(), fs.constants.W_OK);
+    res.json({ status: 'ok' });
+  } catch (err) {
+    res.status(503).json({ status: 'volume_not_writable' });
+  }
+});
 // admin routes must be registered before MosaicRoutes, which ends in a
 // catch-all 404 handler that would otherwise swallow every other route
 const adminRoutes = new AdminRoutes();
