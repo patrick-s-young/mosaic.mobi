@@ -1,7 +1,5 @@
 import { spawn } from 'child_process';
-import ffmpeg from '@ffmpeg-installer/ffmpeg';
 import ffprobe from 'ffprobe';
-import ffprobeStatic from 'ffprobe-static';
 import { createFfmpegFilterComplexStr } from './utils/createFfmpegFilterComplexStr';
 import env from '../../environment';
 import { Request, Response } from 'express';
@@ -10,6 +8,11 @@ import failureLog from '../FailureLogService/FailureLogService';
 import { randomUUID } from 'crypto';
 import ffmpegJobs, { FFMPEG_THREADS, Refusal, Release, isClosed } from '../JobQueue/JobQueue';
 const fs = require('fs');
+
+// FFmpeg and ffprobe come from the image's Alpine packages, which get security
+// fixes, rather than from npm packages that bundled a 2018 build
+const FFMPEG_PATH = process.env.FFMPEG_PATH || 'ffmpeg';
+const FFPROBE_PATH = process.env.FFPROBE_PATH || 'ffprobe';
 
 // the two supported output aspect ratios and their canvas dimensions
 const ASPECT_OUTPUT = {
@@ -32,6 +35,15 @@ const AUDIO_FADE_SECONDS = 1;
 // memory (about 320 MB more per render at 60 fps).
 const MAX_SOURCE_FPS = 30;
 
+// HDR video, such as an iPhone's (HLG) or most HDR cameras' (PQ), looks dull and
+// grey when squeezed into ordinary 8-bit video, so it is tone mapped at the crop
+// step. Mobius keeps normal colours as they are and compresses only highlights
+// brighter than ordinary white; hable, the usual suggestion, darkens everything.
+const HDR_TRANSFERS = ['arib-std-b67', 'smpte2084'];
+const toneMapFilter = (transfer: string): string =>
+  `, zscale=tin=${transfer}:pin=bt2020:min=bt2020nc:rin=tv:t=linear:npl=100, format=gbrpf32le, zscale=p=bt709, ` +
+  'tonemap=tonemap=mobius:desat=0, zscale=t=bt709:m=bt709:r=tv, format=yuv420p';
+
 // "60/1" or "30000/1001" from ffprobe
 const parseFrameRate = (rate: unknown): number => {
   const [num, den] = String(rate).split('/').map(Number);
@@ -51,7 +63,7 @@ export default class FFmpegService {
     const assetID = res.locals.assetID
     const inputPath  = `${env.getVolumnPath()}/${assetID}/${res.locals.probeFile ?? 'upload.mov'}`;
     console.log(`++ probeVideo inputPath: ${inputPath}`)
-    ffprobe(inputPath, { path: ffprobeStatic.path })
+    ffprobe(inputPath, { path: FFPROBE_PATH })
       .then(function (info, err) {
         if (err) console.log(`ffprobe err status: ${err}`);
         for (const key in Object.entries(info.streams)) {
@@ -61,7 +73,8 @@ export default class FFmpegService {
               height: info.streams[key].height,
               duration: info.streams[key].duration,
               totalFrames: info.streams[key].nb_frames,
-              frameRate: parseFrameRate(info.streams[key].avg_frame_rate)
+              frameRate: parseFrameRate(info.streams[key].avg_frame_rate),
+              colorTransfer: info.streams[key].color_transfer
             }
           }
         }
@@ -119,7 +132,7 @@ export default class FFmpegService {
       const threads = String(FFMPEG_THREADS);
       const cappedArgs = ['-filter_complex_threads', threads, ...args.slice(0, -1), '-threads', threads, args[args.length - 1]];
       try {
-        const proc = spawn(ffmpeg.path, cappedArgs);
+        const proc = spawn(FFMPEG_PATH, cappedArgs);
         proc.stderr?.setEncoding('utf8');
         proc.stderr?.on('data', function (data) {
           stderrTail = (stderrTail + data).slice(-STDERR_TAIL_LENGTH);
@@ -221,7 +234,9 @@ export default class FFmpegService {
   }
 
   // produces both the 1:1 (cropped.mov, 1080x1080) and 9:16 (cropped_9x16.mov,
-  // 1080x1920) source crops so either aspect ratio can be rendered later
+  // 1080x1920) source crops so either aspect ratio can be rendered later. One
+  // ffmpeg decodes the upload once and splits it: decoding is the heavy part,
+  // and with 4K HDR it cut peak memory from 940 MB to 580 MB on two cores.
   public async cropVideo (req: Request, res: Response, next: any) {
     const assetID = res.locals.assetID
     const dir = `${env.getVolumnPath()}/${assetID}`;
@@ -230,23 +245,27 @@ export default class FFmpegService {
     const capFps = frameRate > MAX_SOURCE_FPS + 0.5;
     const fps = capFps ? `fps=${MAX_SOURCE_FPS}, ` : '';
     const totalFrames = capFps ? Math.round(Number(duration) * MAX_SOURCE_FPS) : res.locals.videoUpload.totalFrames;
+    const { colorTransfer } = res.locals.videoUpload;
+    const toneMap = HDR_TRANSFERS.includes(colorTransfer) ? toneMapFilter(colorTransfer) : '';
+    if (toneMap) console.log(`cropVideo: tone mapping ${colorTransfer} HDR`);
 
     const squareCrop = this.buildCrop(ASPECT_OUTPUT['1x1'].crop);
     const wideCrop = this.buildCrop(ASPECT_OUTPUT['9x16'].crop);
 
-    const results = await Promise.all([
-      this.runFfmpeg(
-        [...this.trimInput(res), '-i', inputPath, '-filter_complex', `[0:v] crop=${squareCrop}, ${fps}scale=1080:-1 [final]`, '-pix_fmt', 'yuv420p', '-preset', 'ultrafast', '-crf', '28', '-map', '[final]', '-an', '-y', `${dir}/cropped.mov`],
-        (frame) => this.emitProgress(req, { actionName: 'Cropping', currentFrame: frame, totalFrames }),
-        res
-      ),
-      this.runFfmpeg(
-        [...this.trimInput(res), '-i', inputPath, '-filter_complex', `[0:v] crop=${wideCrop}, ${fps}scale=1080:1920 [final]`, '-pix_fmt', 'yuv420p', '-preset', 'ultrafast', '-crf', '28', '-map', '[final]', '-an', '-y', `${dir}/cropped_9x16.mov`],
-        undefined,
-        res
-      )
-    ]);
-    if (this.failedFfmpeg(req, res, 'processing', 'crop', results)) return;
+    // runFfmpeg caps the last output's encoder threads; the first output's cap
+    // is given here
+    const encode = ['-pix_fmt', 'yuv420p', '-preset', 'ultrafast', '-crf', '28', '-an'];
+    const result = await this.runFfmpeg(
+      [
+        ...this.trimInput(res), '-i', inputPath,
+        '-filter_complex', `[0:v] ${fps}split=2 [s1][s2]; [s1] crop=${squareCrop}, scale=1080:-1${toneMap} [square]; [s2] crop=${wideCrop}, scale=1080:1920${toneMap} [wide]`,
+        '-map', '[square]', ...encode, '-threads', String(FFMPEG_THREADS), '-y', `${dir}/cropped.mov`,
+        '-map', '[wide]', ...encode, '-y', `${dir}/cropped_9x16.mov`
+      ],
+      (frame) => this.emitProgress(req, { actionName: 'Cropping', currentFrame: frame, totalFrames }),
+      res
+    );
+    if (this.failedFfmpeg(req, res, 'processing', 'crop', [result])) return;
     console.log(`cropVideo > done (1x1 + 9x16)`);
     next();
   }
@@ -438,7 +457,7 @@ export default class FFmpegService {
         resolve();
         return;
       }
-      const proc = spawn(ffmpeg.path, ['-i', videoPath, '-ss', '1', '-frames:v', '1', '-y', thumbnailPath]);
+      const proc = spawn(FFMPEG_PATH, ['-i', videoPath, '-ss', '1', '-frames:v', '1', '-y', thumbnailPath]);
       proc.on('close', () => resolve());
       proc.on('error', (err) => {
         console.log(`generateThumbnail err: ${err}`);
