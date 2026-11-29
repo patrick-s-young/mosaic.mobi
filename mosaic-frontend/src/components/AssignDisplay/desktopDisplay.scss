@@ -67,10 +67,25 @@
     }
   }
 
+  // the phone image is 500x1000 and its screen starts 132px down, 29px in
+  &__device {
+    position: relative;
+    flex: none;
+    width: 500px;
+    height: 1000px;
+    transform-origin: top center;
+  }
+
+  &__deviceImage {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+
   &__appContainer {
     position: absolute;
-    margin-top: 132px;
-    margin-left: -14px;
+    top: 132px;
+    left: 29px;
     background-color: white;
   }
 }

@@ -4,21 +4,24 @@ import mosaicIcons from './mosaicSelectorButton.icons';
 import './mosaicSelectorButton.scss';
 
 
-const MosaicSelectorButton: React.FC<MosaicSelectorButtonProps> = ({ numTiles, width, isSelected = false, onClick }) => {
-  const buttonClass = isSelected 
-    ? 'mosaicSelectorButton mosaicSelectorButton--selected' 
+const MosaicSelectorButton: React.FC<MosaicSelectorButtonProps> = ({ numTiles, isSelected = false, onClick }) => {
+  const buttonClass = isSelected
+    ? 'mosaicSelectorButton mosaicSelectorButton--selected'
     : 'mosaicSelectorButton';
-  const buttonHeight = width * .9;
-    
+
   return (
-    <button 
-      className={buttonClass} 
-      style={{ width, height: buttonHeight }}
+    <button
+      className={buttonClass}
       onClick={() => onClick(numTiles)}
+      aria-label={`${numTiles} tiles`}
+      aria-pressed={isSelected}
+      title={`${numTiles} tiles`}
     >
-      {React.createElement(mosaicIcons[numTiles])}
+      <span className='mosaicSelectorButton__icon' aria-hidden='true'>
+        {React.createElement(mosaicIcons[numTiles])}
+      </span>
     </button>
   );
-};  
+};
 
 export default MosaicSelectorButton;

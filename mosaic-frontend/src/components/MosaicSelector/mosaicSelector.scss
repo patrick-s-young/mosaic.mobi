@@ -1,10 +1,11 @@
 @use '@sass/mosaicVariables' as *;
 
+// five equal buttons across the controls' width
 .mosaicSelector {
   box-sizing: border-box;
   display: flex;
   justify-content: space-between;
   z-index: 10;
-  gap: $spacing-space-12;
-  padding: 0 10px 0 10px;
+  gap: 10px;
+  padding: 0 12px;
 }

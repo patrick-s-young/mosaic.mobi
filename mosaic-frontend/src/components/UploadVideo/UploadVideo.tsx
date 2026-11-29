@@ -22,7 +22,7 @@ import SlideInOut from '@components/SideInOut/SlideInOut';
 import FileIOPrompt from '@components/FileIOPrompt/FileIOPrompt';
 import TrimVideo from '@components/UploadVideo/TrimVideo';
 import { failureMessage } from '@components/FileIOPrompt/fileIOPrompt.config';
-import { MAX_VIDEO_UPLOAD_DURATION, popOverProps, slideInOutProps } from '@/app.config';
+import { MAX_VIDEO_UPLOAD_DURATION, getPopOverProps, getSlideInOutProps } from '@/app.config';
 // interfaces
 import { UploadVideoProps } from '@interfaces/UploadVideoProps';
 import { AppState } from '@interfaces/AppState';
@@ -35,9 +35,11 @@ import './uploadVideo.scss';
 
 
 // room left for the headline, message, slider and buttons around the trim preview
+const MIN_PREVIEW_HEIGHT = 80;
 const TRIM_CHROME_HEIGHT = 340;
 
 const UploadVideo: React.FC<UploadVideoProps> = ({ displaySize, isActive }) => {
+  const slideInOut = getSlideInOutProps(displaySize);
   const dispatch = useDispatch<AppDispatch>();
   const { canvasWidth, aspectRatio } = useSelector<RootState, AppState>((state) => state.app);
   const { uploadPhase, 
@@ -166,7 +168,7 @@ const UploadVideo: React.FC<UploadVideoProps> = ({ displaySize, isActive }) => {
   const isUploading = uploadPhase === UploadPhaseEnum.VIDEO_SUBMITED || uploadPhase === UploadPhaseEnum.VIDEO_UPLOADING || uploadPhase === UploadPhaseEnum.VIDEO_UPLOADED ||  uploadPhase === UploadPhaseEnum.VIDEO_PRELOADED || uploadPhase === UploadPhaseEnum.IMAGES_PRELOADED || uploadPhase === UploadPhaseEnum.MOSAIC_INITIALIZED;
 
   return (
-    <PopOver {...popOverProps} isActive={isActive}>
+    <PopOver {...getPopOverProps(displaySize)} isActive={isActive}>
       <input
         ref={inputRef}
         accept="video/*"
@@ -179,7 +181,7 @@ const UploadVideo: React.FC<UploadVideoProps> = ({ displaySize, isActive }) => {
 
           <SlideInOut 
             isActive={uploadPhase === UploadPhaseEnum.PROMPT}
-            {...slideInOutProps}
+            {...slideInOut}
           >
             <FileIOPrompt action='upload' callBack={handleUploadButtonClick} onCancel={onCancel} />
           </SlideInOut>
@@ -187,7 +189,7 @@ const UploadVideo: React.FC<UploadVideoProps> = ({ displaySize, isActive }) => {
 
           <SlideInOut 
             isActive={isUploading}
-            {...slideInOutProps}
+            {...slideInOut}
           >
             <FileIOPrompt action='uploading' isActive={isUploading} uploadProgress={uploadProgress} onCancel={onCancelUpload} />
           </SlideInOut>
@@ -195,7 +197,7 @@ const UploadVideo: React.FC<UploadVideoProps> = ({ displaySize, isActive }) => {
 
           <SlideInOut
             isActive={uploadPhase === UploadPhaseEnum.TRIMMING}
-            {...slideInOutProps}
+            {...slideInOut}
             enter='12px'
           >
             <FileIOPrompt
@@ -211,7 +213,7 @@ const UploadVideo: React.FC<UploadVideoProps> = ({ displaySize, isActive }) => {
                   start={trimDraft}
                   onChange={setTrimDraft}
                   isActive={uploadPhase === UploadPhaseEnum.TRIMMING}
-                  maxHeight={displaySize.height - TRIM_CHROME_HEIGHT}
+                  maxHeight={Math.max(MIN_PREVIEW_HEIGHT, displaySize.height - TRIM_CHROME_HEIGHT)}
                 />
               }
             </FileIOPrompt>
@@ -219,7 +221,7 @@ const UploadVideo: React.FC<UploadVideoProps> = ({ displaySize, isActive }) => {
 
           <SlideInOut
             isActive={uploadPhase === UploadPhaseEnum.UPLOAD_FAILED}
-            {...slideInOutProps}
+            {...slideInOut}
           >
             {/* no cancel for a failed preview download: there is no video to go back to */}
             <FileIOPrompt

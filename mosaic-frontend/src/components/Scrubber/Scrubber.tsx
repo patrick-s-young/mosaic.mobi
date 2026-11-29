@@ -31,6 +31,8 @@ const Scrubber: React.FC<ScrubberProps> = (): React.JSX.Element => {
         <img
           ref={imgRef}
           className={aspectRatio === '9x16' ? 'scrubber-img--9x16' : ''}
+          // the background frame is part of the preview, which the canvas describes
+          alt=''
           width={canvasWidth}
           height={canvasHeight}
         />

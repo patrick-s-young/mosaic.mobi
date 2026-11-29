@@ -16,7 +16,6 @@ const numTileValues: NumTiles[] = [2, 3, 4, 6, 9];
 
 const MosaicSelector: React.FC<MosaicSelectorProps> = ({ width }) => {
   const dispatch = useDispatch();
-  const buttonWidth = width / 5;
   const { numTiles, mosaicPhase } = useSelector<RootState, MosaicState>(
 		(state) => state.mosaic as MosaicState
   );
@@ -30,11 +29,10 @@ const MosaicSelector: React.FC<MosaicSelectorProps> = ({ width }) => {
   };
 
   return (
-    <div className='mosaicSelector' style={{ width }}>
+    <div className='mosaicSelector' style={{ width }} role='group' aria-label='Number of tiles'>
       {numTileValues.map((tileValue) => (
-        <MosaicSelectorButton 
-          numTiles={tileValue} 
-          width={buttonWidth} 
+        <MosaicSelectorButton
+          numTiles={tileValue}
           key={tileValue}
           isSelected={numTiles === tileValue}
           onClick={handleOnClick}

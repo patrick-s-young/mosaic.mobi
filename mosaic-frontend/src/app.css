@@ -9,73 +9,118 @@ html, body, .full_size {
   -moz-osx-font-smoothing: grayscale;
 }
 
-
-.app_ui_container {
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  justify-content: flex-start;
-  align-items: center;
-  padding: 20px 0 20px 0;
-  gap: 20px;
-}
-
-/* positioned wrapper so the aspect-ratio toggle (and 9:16 overlay) can anchor
-   to the app area. Static flow is unchanged in 1:1. */
+/* The stage is sized by layout.ts: the visible viewport on a phone, the
+   mockup's screen on desktop. Upright 1:1 stacks the preview over the controls;
+   upright 9:16 fills the stage with the controls laid over the video; on a phone
+   held sideways the preview and the controls sit side by side. */
 .app_stage {
   position: relative;
-}
-
-/* ---- 9:16 mode ---- video fills the stage; controls overlay the bottom ---- */
-.app_stage--9x16 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   overflow: hidden;
-  background: #000;
 }
 
-/* On a device, size the 9:16 stage to the dynamic viewport so the bottom
-   controls are never clipped behind the browser's address/tool bars. dvh
-   tracks the visible area as the browser chrome shows/hides; vh is the
-   fallback for browsers without dvh support. (Desktop keeps fixed mock dims.) */
-.app_stage--9x16-device {
+.app_stage--device {
   width: 100vw;
   height: 100vh;
   height: 100dvh;
 }
 
-.video_area--9x16 {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
+.app_stage--9x16 {
+  background: #000;
+}
+
+.app_stage--landscape {
+  flex-direction: row;
+}
+
+/* nothing may be wider than the screen, even for the moment between a
+   rotation and the layout catching up */
+.video_area,
+.app_ui_container > * {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.app_ui_container {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  padding: 12px 0;
+  gap: 10px;
+}
+
+.app_stage--landscape .app_ui_container {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: 100%;
+}
+
+/* ---- the preview ---- */
+
+/* the canvas and background frame are drawn at a fixed resolution and scaled
+   to the space the layout gives the preview */
+.video_area {
+  position: relative;
+  flex: none;
   overflow: hidden;
+  background-position: center;
+  background-size: cover;
 }
 
-.video_area--9x16 .scrubber-container {
+.video_area .scrubber-container {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
 
-.video_area--9x16 .scrubber-img--9x16,
-.mosaicTiles-canvas--9x16 {
+.video_area .scrubber-container img,
+.video_area .mosaicTiles-canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+}
+
+.video_area--9x16 .scrubber-container img,
+.video_area--9x16 .mosaicTiles-canvas {
   object-fit: cover;
   box-shadow: none;
 }
 
-.app_ui_container--9x16 {
+.app_stage--overlay .video_area--9x16 {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+/* ---- upright 9:16: compact controls over the bottom of the video ---- */
+
+.app_stage--overlay .app_ui_container--9x16 {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 2;
-  padding: 24px 0 24px 0;
-  color: #ffffff;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0.35) 55%, rgba(0, 0, 0, 0) 100%);
+  padding: 18px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0.35) 60%, rgba(0, 0, 0, 0) 100%);
   transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.app_ui_container--9x16 {
+  color: #ffffff;
+}
+
+.app_ui_container--hidden {
+  opacity: 0;
+  transform: translateY(24px);
+  pointer-events: none;
 }
 
 /* the controls can't act on anything until the first video has loaded */
@@ -84,11 +129,52 @@ html, body, .full_size {
   pointer-events: none;
 }
 
-/* the first load shows the demo's opening frame straight away */
-.video_area {
-  background-position: center;
-  background-size: cover;
+/* hide and show buttons for the 9:16 controls, so it's clear they can be
+   moved out of the way (tapping the video does the same) */
+.controlsToggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  cursor: pointer;
 }
+
+.controlsToggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.6);
+}
+
+/* above the slider, clear of the knob's path */
+.controlsToggle--hide {
+  position: absolute;
+  top: -34px;
+  left: 50%;
+  width: 48px;
+  height: 28px;
+  margin-left: -24px;
+  border-radius: 14px;
+}
+
+.controlsToggle--show {
+  position: absolute;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 3;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 20px;
+  font-size: 15px;
+  font-weight: 500;
+  transform: translateX(-50%);
+}
+
+/* ---- first load ---- */
 
 .video_area__spinner {
   position: absolute;
@@ -107,27 +193,35 @@ html, body, .full_size {
   to { transform: rotate(360deg); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .video_area__spinner {
-    animation: none;
-  }
-}
-
-.app_ui_container--hidden {
-  opacity: 0;
-  transform: translateY(24px);
-  pointer-events: none;
-}
-
 /* keep an ACTIVE upload/download popover above the 9:16 overlay, but let the
    full-size (mostly off-screen) popover containers pass clicks through so the
    inactive ones don't block the controls underneath. Only the popover's own
    content (slid on-screen when active) captures pointer events. */
-.app_stage--9x16 .popOver {
+.app_stage .popOver {
+  top: 0;
+  left: 0;
   z-index: 10;
   pointer-events: none;
 }
 
-.app_stage--9x16 .popOver__animatedDiv {
+.app_stage .popOver__animatedDiv {
   pointer-events: auto;
+}
+
+/* the tile animation is the video itself, so it keeps playing; everything
+   around it stops moving */
+@media (prefers-reduced-motion: reduce) {
+  .video_area__spinner {
+    animation: none;
+  }
+
+  .app_stage *,
+  .app_stage *::before,
+  .app_stage *::after {
+    transition-duration: 0.01ms !important;
+  }
+
+  .app_ui_container--hidden {
+    transform: none;
+  }
 }
