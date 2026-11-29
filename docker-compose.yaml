@@ -6,7 +6,7 @@ services:
     image: patricksyoung/mosaic-proxy:${IMAGE_TAG:-latest}
     restart: unless-stopped
     ports:
-      - '80:80'
+      - '80:8080'
     networks:
       - mosaic-network
 

@@ -101,6 +101,24 @@ jobs:
             printf 'IMAGE_TAG=%s\nS3_BUCKET_NAME=%s\nAWS_REGION=%s\nADMIN_PASSWORD=%s\n' \
               '$IMAGE_TAG' '$S3_BUCKET_NAME' '$AWS_REGION' '$ADMIN_PASSWORD' > .env &&
             docker-compose pull &&
-            docker-compose up -d --remove-orphans &&
-            docker image prune -af
+            docker-compose up -d --remove-orphans
           "
+
+          # the deploy only counts once the backend's health check passes. Old
+          # images are pruned after that, so a failed deploy can still go back.
+          ssh $SSH_OPTS "$EC2_USER@$EC2_HOST" 'bash -s' <<'REMOTE'
+          cd ~/mosaic-app
+          status=starting
+          for attempt in $(seq 1 40); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' "$(docker-compose ps -q backend)" 2>/dev/null || echo missing)
+            if [ "$status" = healthy ]; then
+              echo "backend is healthy"
+              docker image prune -af
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "backend is not healthy after 2 minutes: $status"
+          docker-compose logs --tail 50 backend
+          exit 1
+          REMOTE
