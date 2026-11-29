@@ -424,7 +424,10 @@ export default class FFmpegService {
         '-i', bgImagePath, '-i', inputPath,
         ...(withSound ? ['-stream_loop', '-1', '-i', audioPath] : []),
         '-filter_complex', ffmpegFilterComplexStr,
-        '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-preset', 'veryfast', '-crf', '26', '-map', '[out]',
+        // the background is a JPEG, which is full range, and FFmpeg 8 carries
+        // that through to the export. Standard (limited) range plays the same
+        // everywhere, including players that ignore the range flag.
+        '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-movflags', '+faststart', '-preset', 'veryfast', '-crf', '26', '-map', '[out]',
         // the sound plays from the start and loops to fill the export
         ...(withSound
           ? ['-map', '2:a', '-af', `afade=t=out:st=${filterParams.outputDuration - AUDIO_FADE_SECONDS}:d=${AUDIO_FADE_SECONDS}`, '-c:a', 'aac', '-b:a', '160k', '-t', String(filterParams.outputDuration)]
