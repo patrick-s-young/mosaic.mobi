@@ -9,8 +9,9 @@ RUN npm run build
 #production stage: the compiled server and its runtime dependencies only
 FROM node:22-alpine AS production-stage
 ENV NODE_ENV=production
-# su-exec lets the entrypoint drop from root to the node user
-RUN apk add --no-cache su-exec
+# su-exec lets the entrypoint drop from root to the node user. FFmpeg and
+# ffprobe come from Alpine, which keeps them patched.
+RUN apk add --no-cache su-exec ffmpeg
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force
