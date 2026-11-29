@@ -24,11 +24,11 @@ const Navigation: React.FC<NavigationProps> = ({
   };
 
   return (
-    <div className='navigation' style={{ width }}>
+    <nav className='navigation' style={{ width }} aria-label='Steps'>
       <NavigationButton label='UPLOAD' value={NavPhaseEnum.UPLOAD} activeNavPhase={navPhase} onClick={handleChange} />
       <NavigationButton label='EDIT' value={NavPhaseEnum.EDIT} activeNavPhase={navPhase} onClick={handleChange} />
       <NavigationButton label='EXPORT' value={NavPhaseEnum.DOWNLOAD} activeNavPhase={navPhase} onClick={handleChange} nudge={hint === 'nextStep'} />
-    </div>
+    </nav>
   );
 }
 

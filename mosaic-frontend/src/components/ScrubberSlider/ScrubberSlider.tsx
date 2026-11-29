@@ -30,12 +30,10 @@ const ScrubberSlider: React.FC<ScrubberSliderProps> = ({ width }) => {
     logEvent(AnalyticsEvent.SELECT_BACKGROUND_FRAME, { frame: value as number });
   };
 
-  const valuetext = (value: number) => {
-    return `frame ${value}`;
-  }
+  const valuetext = (value: number) => `background ${value + 1} of ${scrubberFramesMax}`;
 
   return (
-    <div style={{ width: trackWidth }}>
+    <div style={{ width: trackWidth, maxWidth: '100%' }}>
       <div className='scrubberSlider'>
         <Slider
           value={currentScrubberFrame}
@@ -45,7 +43,7 @@ const ScrubberSlider: React.FC<ScrubberSliderProps> = ({ width }) => {
           onTouchStart={startScrubbing}
           onChangeCommitted={stopScrubbing}
           defaultValue={currentScrubberFrame}
-          aria-labelledby="discrete-slider-small-steps"
+          aria-label='Background frame'
           step={1}
           marks
           min={0}

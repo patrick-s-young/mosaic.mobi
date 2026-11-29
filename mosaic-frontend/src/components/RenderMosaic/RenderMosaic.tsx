@@ -6,7 +6,7 @@ import { setNavPhase } from '@components/Navigation/nav.slice';
 import { setRenderBlob, setRenderPhase } from '@components/RenderMosaic/renderMosaic.slice';
 import { setMosaicPhase } from '@components/MosaicTiles';
 import { canShareVideo, renderMosaic, reportFailure, saveVideo } from '@api/index';
-import { popOverProps, slideInOutProps } from '@/app.config';
+import { getPopOverProps, getSlideInOutProps } from '@/app.config';
 import { failureMessage } from '@components/FileIOPrompt/fileIOPrompt.config';
 import FileIOPrompt from '@components/FileIOPrompt/FileIOPrompt';
 import SlideInOut from '@components/SideInOut/SlideInOut';
@@ -24,9 +24,11 @@ import { AppPhaseEnum, MosaicPhaseEnum, NavPhaseEnum, RenderPhaseEnum } from '@t
 import './renderMosaic.scss';
 
 // room left for the headline, message and buttons around the finished video
+const MIN_PREVIEW_HEIGHT = 80;
 const RESULT_CHROME_HEIGHT = 300;
 
 const RenderMosaic: React.FC<RenderMosaicProps> = ({ displaySize, isActive }) => {
+  const slideInOut = getSlideInOutProps(displaySize);
   const dispatch = useDispatch<AppDispatch>();
   const { assetID, imageFilenames } = useSelector<RootState, UploadState>((state) => state.upload);
   const { numTiles } = useSelector<RootState, Partial<MosaicState>>((state) => state.mosaic);
@@ -111,12 +113,12 @@ const RenderMosaic: React.FC<RenderMosaicProps> = ({ displaySize, isActive }) =>
   }
 
   return (
-    <PopOver {...popOverProps} isActive={isActive}>
+    <PopOver {...getPopOverProps(displaySize)} isActive={isActive}>
       <div className='renderMosaic' style={{ width: displaySize.width, height: displaySize.height }}>
         <div className='renderMosaic__centerScreen'>
           <SlideInOut
             isActive={renderPhase === RenderPhaseEnum.RENDERING}
-            {...slideInOutProps}
+            {...slideInOut}
           >
             <FileIOPrompt
               action='rendering'
@@ -128,7 +130,7 @@ const RenderMosaic: React.FC<RenderMosaicProps> = ({ displaySize, isActive }) =>
 
           <SlideInOut
             isActive={renderPhase === RenderPhaseEnum.READY_TO_SAVE}
-            {...slideInOutProps}
+            {...slideInOut}
             enter='12px'
           >
             <FileIOPrompt
@@ -144,7 +146,7 @@ const RenderMosaic: React.FC<RenderMosaicProps> = ({ displaySize, isActive }) =>
                 <video
                   className='renderMosaic__result'
                   src={resultURL}
-                  style={{ maxHeight: displaySize.height - RESULT_CHROME_HEIGHT }}
+                  style={{ maxHeight: Math.max(MIN_PREVIEW_HEIGHT, displaySize.height - RESULT_CHROME_HEIGHT) }}
                   aria-label='Your finished video'
                   // phones only autoplay muted, so a video with sound needs controls to unmute it
                   controls={keepSound}
@@ -159,7 +161,7 @@ const RenderMosaic: React.FC<RenderMosaicProps> = ({ displaySize, isActive }) =>
 
           <SlideInOut
             isActive={renderPhase === RenderPhaseEnum.RENDER_FAILED}
-            {...slideInOutProps}
+            {...slideInOut}
           >
             <FileIOPrompt
               action='renderFailed'

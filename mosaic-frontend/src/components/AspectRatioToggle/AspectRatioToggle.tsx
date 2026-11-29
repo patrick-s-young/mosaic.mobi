@@ -19,9 +19,8 @@ const AspectRatioToggle: React.FC = () => {
   const { resizedWidth, assetID } = useSelector<RootState, UploadState>((state) => state.upload);
   const isLoading = appPhase === AppPhaseEnum.LOADING;
 
-  const onToggle = async () => {
-    if (isLoading || isSwitching) return;
-    const nextAspectRatio: AspectRatio = aspectRatio === '1x1' ? '9x16' : '1x1';
+  const onSelect = async (nextAspectRatio: AspectRatio) => {
+    if (isLoading || isSwitching || nextAspectRatio === aspectRatio) return;
     setIsSwitching(true);
     const result = await dispatch(loadAspectAssets({ assetID, aspectRatio: nextAspectRatio }));
     setIsSwitching(false);
@@ -36,27 +35,33 @@ const AspectRatioToggle: React.FC = () => {
     logEvent(AnalyticsEvent.SELECT_ASPECT_RATIO, { aspect_ratio: nextAspectRatio });
   };
 
-  // the icon shows the shape you will switch TO
-  const isSquare = aspectRatio === '1x1';
-  const targetLabel = isSquare ? '9:16' : '1:1';
-
+  // both formats are shown, with the current one selected
   return (
-    <button
-      className='aspectRatioToggle'
-      onClick={onToggle}
-      disabled={isLoading || isSwitching}
-      aria-label={`Switch to ${targetLabel} aspect ratio`}
-      title={`Switch to ${targetLabel}`}
-    >
-      <svg width='22' height='22' viewBox='0 0 28 28' fill='none' xmlns='http://www.w3.org/2000/svg'>
-        { isSquare
-          ? <rect x='9' y='2' width='10' height='24' rx='1.5' stroke='currentColor' strokeWidth='2' />
-          : <rect x='4' y='4' width='20' height='20' rx='1.5' stroke='currentColor' strokeWidth='2' />
-        }
-      </svg>
-      <span className='aspectRatioToggle__label'>{targetLabel}</span>
-    </button>
+    <div className='aspectRatioToggle' role='radiogroup' aria-label='Video format'>
+      {FORMATS.map(({ value, label, name, shape }) => (
+        <button
+          key={value}
+          className={`aspectRatioToggle__option ${value === aspectRatio ? 'aspectRatioToggle__option--selected' : ''}`}
+          role='radio'
+          aria-checked={value === aspectRatio}
+          aria-label={`${label} ${name}`}
+          title={`${label} ${name}`}
+          disabled={isLoading || (isSwitching && value !== aspectRatio)}
+          onClick={() => onSelect(value)}
+        >
+          <svg width='16' height='16' viewBox='0 0 28 28' fill='none' aria-hidden='true'>
+            {shape}
+          </svg>
+          <span className='aspectRatioToggle__label' aria-hidden='true'>{label}</span>
+        </button>
+      ))}
+    </div>
   );
 }
+
+const FORMATS: { value: AspectRatio, label: string, name: string, shape: React.ReactNode }[] = [
+  { value: '1x1', label: '1:1', name: 'square', shape: <rect x='4' y='4' width='20' height='20' rx='1.5' stroke='currentColor' strokeWidth='2.5' /> },
+  { value: '9x16', label: '9:16', name: 'tall', shape: <rect x='8' y='2' width='12' height='24' rx='1.5' stroke='currentColor' strokeWidth='2.5' /> }
+];
 
 export default AspectRatioToggle;

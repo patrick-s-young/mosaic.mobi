@@ -13,7 +13,7 @@
   border: $button-border-light;
   background: $button-color-default;
   width: 100%;
-  min-height: 60px;
+  min-height: 48px;
   letter-spacing: $button-letter-spacing;
   transition: $transition-default;
   @include font-style($size: 18px, $weight: 500, $transform: uppercase, $lineHeight: 0.5);

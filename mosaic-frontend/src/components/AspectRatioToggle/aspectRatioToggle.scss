@@ -1,45 +1,60 @@
+// a two-part switch in the top-right corner, with the current format selected
 .aspectRatioToggle {
   position: absolute;
   top: 12px;
   right: 12px;
   z-index: 4;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  width: 46px;
-  height: 46px;
-  padding: 0;
+  gap: 2px;
+  padding: 3px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 12px;
-  cursor: pointer;
-  color: #ffffff;
   background: rgba(0, 0, 0, 0.42);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
   user-select: none;
-  transition: background 0.15s ease, transform 0.15s ease;
 
-  &:hover {
-    background: rgba(0, 0, 0, 0.58);
-    transform: translateY(-1px);
-  }
+  &__option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 44px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    border-radius: 9px;
+    cursor: pointer;
+    color: #ffffff;
+    background: transparent;
+    transition: background 0.15s ease, color 0.15s ease;
 
-  &:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.5);
-  }
+    &:hover:not(:disabled):not(&--selected) {
+      background: rgba(255, 255, 255, 0.14);
+    }
 
-  &:disabled {
-    opacity: 0.4;
-    cursor: default;
+    &:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.55);
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    &--selected {
+      color: #7b1fa2;
+      background: #ffffff;
+      cursor: default;
+    }
   }
 
   &__label {
-    font-size: 9px;
-    font-weight: 600;
+    font-size: 11px;
+    font-weight: 700;
     letter-spacing: 0.02em;
     line-height: 1;
   }

@@ -150,6 +150,8 @@ const MosaicTiles: React.FC<MosaicTilesProps> = () => {
     <canvas
       className={canvasClassName}
       ref={canvasRef}
+      role='img'
+      aria-label={`Preview of your ${numTiles}-tile mosaic`}
       width={canvasWidth}
       height={canvasHeight}
       style={{ opacity: isScrubbing ? 0.25 : 1, transition: 'opacity 0.15s ease' }}

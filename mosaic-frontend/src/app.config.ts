@@ -2,11 +2,13 @@ import isMobile from 'is-mobile';
 
 const isMobileDevice = isMobile({ tablet: true });
 
-const [width, uiContainerHeight] = isMobileDevice
-  ? [window.innerWidth, window.innerHeight - window.innerWidth]
-  : [414, 302];
-
-const popOverHeight = width + uiContainerHeight;
+// pixel width the preview is drawn at. It's fixed when the page loads, and CSS
+// scales the canvas to whatever space the layout gives it (see layout.ts), so
+// rotating the phone doesn't have to rebuild the tile animation. Capped so a
+// page opened sideways doesn't draw an oversized canvas.
+const CANVAS_WIDTH = isMobileDevice
+  ? Math.min(430, window.innerWidth, window.innerHeight)
+  : 414;
 
 const MAX_VIDEO_UPLOAD_DURATION = 15;
 // each tile plays a two-second clip, so anything shorter can't fill one
@@ -33,26 +35,20 @@ const getAspectHeight = (width: number, aspectRatio: string): number => {
   return 16 * Math.round(raw / 16);
 };
 
-const appDimensions = {
-  popOver: { width, height: popOverHeight },
-  videoArea: { width, height: width },
-  scrubberSlider: { width, height: 90 },
-  mosaicSelector: { width, height: 72 },
-  navigation: { width, height: 120 },
-  uiContainerHeight
-}
+type ScreenSize = { width: number, height: number };
 
-const popOverProps = {
-  width: `${appDimensions.popOver.width}px`,
-  height: `${appDimensions.popOver.height}px`,
+// the upload and export sheets cover the app's whole screen and slide in from below
+const getPopOverProps = ({ width, height }: ScreenSize) => ({
+  width: `${width}px`,
+  height: `${height}px`,
   showTop: `0px`,
-  hideTop: `${appDimensions.popOver.height}px`
-}
+  hideTop: `${height}px`
+});
 
-const slideInOutProps = {
-  enter: `${0.2 * appDimensions.popOver.height}px`,
-  exit: `${appDimensions.popOver.height}px`
-}
+const getSlideInOutProps = ({ height }: ScreenSize) => ({
+  enter: `${Math.round(0.2 * height)}px`,
+  exit: `${height}px`
+});
 
 
 const defaultVideoConfig = {
@@ -72,7 +68,7 @@ const mosaicTileConfig = {
 }
 
 export {
-  appDimensions,
+  CANVAS_WIDTH,
   isMobileDevice,
   MAX_VIDEO_UPLOAD_DURATION,
   MIN_VIDEO_UPLOAD_DURATION,
@@ -82,8 +78,8 @@ export {
   DEFAULT_VIDEO_NUM_TILES,
   defaultVideoConfig,
   POSTER_URL,
-  popOverProps,
-  slideInOutProps,
+  getPopOverProps,
+  getSlideInOutProps,
   mosaicTileConfig,
   getAspectHeight
 };

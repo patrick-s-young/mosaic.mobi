@@ -16,9 +16,10 @@ const NavigationButton: React.FC<NavigationButtonProps> = ({
   ].join(' ').trim();
 
   return (
-    <button 
-      className={buttonClass} 
+    <button
+      className={buttonClass}
       onClick={() => onClick(value)}
+      aria-current={value === activeNavPhase ? 'step' : undefined}
     >
       {label}
     </button>

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import {useSpring, animated } from 'react-spring';
 import { PopOverProps } from '@interfaces/PopOverProps';
 import './popOver.scss';
@@ -11,7 +12,7 @@ const PopOver: React.FC<PopOverProps> = ({
   hideTop,
   isActive}) => {
   const slideProps = useSpring({
-    from: { 
+    from: {
       top: isActive ? hideTop : showTop
     },
     to: {
@@ -19,11 +20,19 @@ const PopOver: React.FC<PopOverProps> = ({
     }
   });
 
+  // a closed sheet sits off screen, and its buttons shouldn't be reachable by
+  // keyboard or screen reader there
+  const containerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    containerRef.current?.toggleAttribute('inert', !isActive);
+  }, [isActive]);
+
   return (
-    <div 
+    <div
       className='popOver'
-      style={{ 
-        width,  
+      ref={containerRef}
+      style={{
+        width,
         height
       }}
     >
