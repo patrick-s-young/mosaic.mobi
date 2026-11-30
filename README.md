@@ -83,6 +83,15 @@ To update the UI with upload and render enabled, run `docker compose -f docker-c
 
 To run the containers on Docker Hub, run `docker compose up` from the root directory.
 
+## Tests
+- **Unit tests:** `npm test` in `mosaic-backend` and in `mosaic-frontend` (Vitest).
+- **Type-check:** `npm run typecheck` in `mosaic-backend`. In `mosaic-frontend`, `npm run build` type-checks and then builds.
+- **End-to-end tests:** Playwright tests against the running docker stack. See [e2e/README.md](e2e/README.md).
+
+Every pull request runs all of these on GitHub (`.github/workflows/checks.yaml`).
+
+The deploy workflow then checks the live site: the home page, a demo image, a demo export and the API. If the backend isn't healthy, or any of those checks fail, the deploy goes back to the version that was running before.
+
 ## Author
 
 * **Patrick Young** - [Patrick Young](https://www.linkedin.com/in/patrick-s-young/)

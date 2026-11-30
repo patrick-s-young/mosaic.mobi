@@ -1,6 +1,7 @@
 import { spawn } from 'child_process';
 import ffprobe from 'ffprobe';
 import { createFfmpegFilterComplexStr } from './utils/createFfmpegFilterComplexStr';
+import { HDR_TRANSFERS, parseFrameRate, toneMapFilter } from './utils/mediaFilters';
 import env from '../../environment';
 import { Request, Response } from 'express';
 import { io } from '../../App';
@@ -35,20 +36,6 @@ const AUDIO_FADE_SECONDS = 1;
 // memory (about 320 MB more per render at 60 fps).
 const MAX_SOURCE_FPS = 30;
 
-// HDR video, such as an iPhone's (HLG) or most HDR cameras' (PQ), looks dull and
-// grey when squeezed into ordinary 8-bit video, so it is tone mapped at the crop
-// step. Mobius keeps normal colours as they are and compresses only highlights
-// brighter than ordinary white; hable, the usual suggestion, darkens everything.
-const HDR_TRANSFERS = ['arib-std-b67', 'smpte2084'];
-const toneMapFilter = (transfer: string): string =>
-  `, zscale=tin=${transfer}:pin=bt2020:min=bt2020nc:rin=tv:t=linear:npl=100, format=gbrpf32le, zscale=p=bt709, ` +
-  'tonemap=tonemap=mobius:desat=0, zscale=t=bt709:m=bt709:r=tv, format=yuv420p';
-
-// "60/1" or "30000/1001" from ffprobe
-const parseFrameRate = (rate: unknown): number => {
-  const [num, den] = String(rate).split('/').map(Number);
-  return den > 0 ? num / den : Number(num) || 0;
-};
 
 interface FfmpegResult {
   ok: boolean;

@@ -92,6 +92,13 @@ jobs:
           SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i ~/.ssh/deploy_key"
 
           ssh $SSH_OPTS "$EC2_USER@$EC2_HOST" "mkdir -p ~/mosaic-app/assets"
+
+          # remember the version that's running, so a failed deploy can go back to it
+          PREVIOUS_TAG=$(ssh $SSH_OPTS "$EC2_USER@$EC2_HOST" "sed -n 's/^IMAGE_TAG=//p' ~/mosaic-app/.env 2>/dev/null" || true)
+          if [[ ! "$PREVIOUS_TAG" =~ ^[A-Za-z0-9._-]+$ ]]; then PREVIOUS_TAG=''; fi
+          echo "running before this deploy: ${PREVIOUS_TAG:-unknown}"
+          echo "PREVIOUS_TAG=$PREVIOUS_TAG" >> "$GITHUB_ENV"
+
           scp $SSH_OPTS docker-compose.yaml "$EC2_USER@$EC2_HOST:~/mosaic-app/docker-compose.yaml"
           scp $SSH_OPTS -r assets/330055 "$EC2_USER@$EC2_HOST:~/mosaic-app/assets/"
           scp $SSH_OPTS assets/favicon-16x16.png "$EC2_USER@$EC2_HOST:~/mosaic-app/assets/favicon-16x16.png"
@@ -104,21 +111,49 @@ jobs:
             docker-compose up -d --remove-orphans
           "
 
-          # the deploy only counts once the backend's health check passes. Old
-          # images are pruned after that, so a failed deploy can still go back.
-          ssh $SSH_OPTS "$EC2_USER@$EC2_HOST" 'bash -s' <<'REMOTE'
-          cd ~/mosaic-app
-          status=starting
-          for attempt in $(seq 1 40); do
-            status=$(docker inspect -f '{{.State.Health.Status}}' "$(docker-compose ps -q backend)" 2>/dev/null || echo missing)
-            if [ "$status" = healthy ]; then
-              echo "backend is healthy"
-              docker image prune -af
-              exit 0
-            fi
-            sleep 3
-          done
-          echo "backend is not healthy after 2 minutes: $status"
-          docker-compose logs --tail 50 backend
-          exit 1
-          REMOTE
+          # the deploy only counts once the backend's health check passes
+          ssh $SSH_OPTS "$EC2_USER@$EC2_HOST" 'bash -s' < .github/scripts/wait-for-backend.sh
+
+      # the site as a visitor sees it, through the load balancer
+      - name: Check the live site
+        env:
+          SITE: https://mosaic.mobi
+        run: |
+          set -euo pipefail
+          curl -fsS -o /dev/null --retry 5 --retry-delay 5 --retry-all-errors "$SITE/"
+          echo "home page loads"
+          curl -fsS -o /dev/null "$SITE/uploads/330055/img001.jpg"
+          echo "demo image loads"
+          # a demo export: cached after the first time, so this costs the server little
+          curl -fsS --max-time 90 -o demo.mp4 "$SITE/render/mosaic?assetID=330055&numTiles=4&currentScrubberFrame=img011.jpg&aspectRatio=9x16"
+          head -c 12 demo.mp4 | grep -q ftyp
+          test "$(stat -c %s demo.mp4)" -gt 100000
+          echo "demo export is an MP4 of $(stat -c %s demo.mp4) bytes"
+          # the backend's own validation answers, so requests reach it through nginx
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$SITE/render/mosaic?assetID=nope")" = 400
+          echo "API rejects a bad request"
+
+      - name: Roll back
+        if: failure() && env.PREVIOUS_TAG != ''
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+        run: |
+          set -euo pipefail
+          SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i ~/.ssh/deploy_key"
+          echo "::error::The deploy failed its checks, so the server is going back to $PREVIOUS_TAG"
+          # the previous images are still on the server: they're only pruned after a deploy passes
+          ssh $SSH_OPTS "$EC2_USER@$EC2_HOST" "
+            cd ~/mosaic-app &&
+            sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=$PREVIOUS_TAG/' .env &&
+            docker-compose up -d --remove-orphans
+          "
+          ssh $SSH_OPTS "$EC2_USER@$EC2_HOST" 'bash -s' < .github/scripts/wait-for-backend.sh
+
+      - name: Clean up old images
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+        run: |
+          SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i ~/.ssh/deploy_key"
+          ssh $SSH_OPTS "$EC2_USER@$EC2_HOST" "docker image prune -af"
