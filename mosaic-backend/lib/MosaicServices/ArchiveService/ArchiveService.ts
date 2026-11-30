@@ -39,6 +39,7 @@ export default class ArchiveService {
         const renderVariants = fs.readdirSync(assetDir).filter((f: string) => f.startsWith('mosaic_'));
         await this.s3Service.uploadAsset(assetID, assetDir, ['upload.mov', 'img001.jpg', 'manifest.json', ...renderVariants]);
         fs.rmSync(assetDir, { recursive: true, force: true });
+        this.s3Service.forgetAsset(assetID);
         console.log(`ArchiveService.sweep archived and removed asset ${assetID}`);
       } catch (err) {
         // leave the local copy in place if the upload failed (e.g. S3 not configured yet)

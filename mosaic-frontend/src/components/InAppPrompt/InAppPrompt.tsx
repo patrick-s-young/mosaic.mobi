@@ -1,8 +1,7 @@
 import instagramPrompt from '@/assets/instagram_prompt.jpg';
-import { InAppPromptProps } from '@interfaces/InAppPrompt';
 import './inAppPrompt.scss';
 
-const InAppPrompt: React.FC<InAppPromptProps> = () => {
+const InAppPrompt: React.FC = () => {
   return (
     <div className="inAppPrompt" style={{ width: '100%' }}>
       <img

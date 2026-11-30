@@ -10,7 +10,6 @@
 			"@utils/*": ["src/utils/*"],
 			"@assets/*": ["src/assets/*"],
       "@theme/*": ["src/theme/*"],
-      "@devTools/*": ["src/devTools/*"],
       "@analytics/*": ["src/analytics/*"],
       "@store/*": ["src/store/*"],
       "@sass/*": ["src/sass/*"],

@@ -9,7 +9,7 @@ import { canShareVideo, renderMosaic, reportFailure, saveVideo } from '@api/inde
 import { getPopOverProps, getSlideInOutProps } from '@/app.config';
 import { failureMessage } from '@components/FileIOPrompt/fileIOPrompt.config';
 import FileIOPrompt from '@components/FileIOPrompt/FileIOPrompt';
-import SlideInOut from '@components/SideInOut/SlideInOut';
+import SlideInOut from '@components/SlideInOut/SlideInOut';
 import PopOver from '@components/PopOver/PopOver';
 // interfaces
 import { AppState } from '@interfaces/AppState';

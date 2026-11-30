@@ -30,8 +30,8 @@ export const saveVideo = async (video: Blob): Promise<SaveResult> => {
     try {
       await navigator.share({ files: [new File([video], filename, { type: VIDEO_TYPE })] });
       return 'shared';
-    } catch (err: any) {
-      if (err?.name === 'AbortError') return 'cancelled';
+    } catch (err) {
+      if ((err as { name?: string } | null)?.name === 'AbortError') return 'cancelled';
     }
   }
   FileDownload(video, filename, VIDEO_TYPE);

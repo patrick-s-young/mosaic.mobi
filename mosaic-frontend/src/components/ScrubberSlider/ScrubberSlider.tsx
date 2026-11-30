@@ -17,14 +17,14 @@ const ScrubberSlider: React.FC<ScrubberSliderProps> = ({ width }) => {
   );
   const trackWidth = width - 60;
 
-  const handleChange = (_: any, newValue: number | number[]) => {
+  const handleChange = (_: unknown, newValue: number | number[]) => {
     dispatch(setCurrentScrubberFrame(newValue as CurrentScrubberFrame));
   };
 
   // fade the mosaic tiles to 25% while the knob is held so the background image
   // is easier to see; restore full opacity when the interaction ends
   const startScrubbing = () => dispatch(setIsScrubbing(true));
-  const stopScrubbing = (_: any, value: number | number[]) => {
+  const stopScrubbing = (_: unknown, value: number | number[]) => {
     dispatch(setIsScrubbing(false));
     // log the frame the user landed on (once, on release — not every drag tick)
     logEvent(AnalyticsEvent.SELECT_BACKGROUND_FRAME, { frame: value as number });

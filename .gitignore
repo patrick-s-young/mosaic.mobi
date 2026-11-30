@@ -2,3 +2,5 @@
 node_modules
 dist
 *.pem
+# the location database, downloaded when the backend image is built
+mosaic-backend/geo/

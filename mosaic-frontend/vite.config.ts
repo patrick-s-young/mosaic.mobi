@@ -21,7 +21,6 @@ export default defineConfig({
       '@components': resolve(__dirname, './src/components'),
       '@utils': resolve(__dirname, './src/utils'),
       '@theme': resolve(__dirname, './src/theme'),
-      '@devTools': resolve(__dirname, './src/devTools'),
       '@analytics': resolve(__dirname, './src/analytics'),
       '@store': resolve(__dirname, './src/store'),
       '@sass': resolve(__dirname, './src/sass'),

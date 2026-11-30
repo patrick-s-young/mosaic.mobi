@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const respond = vi.fn((req: any, res: any, failure: any) => res.status(failure.status).json({ reason: failure.reason }));
-vi.mock('../lib/MosaicServices/FailureLogService/FailureLogService', () => ({ default: { respond } }));
+import failureLog from '../lib/MosaicServices/FailureLogService/FailureLogService';
+import RateLimiter from '../lib/MosaicServices/RateLimiter/RateLimiter';
 
-const { default: RateLimiter } = await import('../lib/MosaicServices/RateLimiter/RateLimiter');
+// a spy rather than vi.mock, which can miss on Windows when the drive letter's case differs
+const respond = vi.spyOn(failureLog, 'respond')
+  .mockImplementation((req: any, res: any, failure: any) => res.status(failure.status).json({ reason: failure.reason }));
 
 const fakeResponse = () => {
   const res: any = { statusCode: 200, headers: {} as Record<string, string>, body: undefined };

@@ -9,7 +9,6 @@ import { mosaicTileConfig } from '@/app.config';
 import { MosaicPhaseEnum } from '@enums/MosaicPhaseEnum';
 // interfaces
 import { MosaicState } from '@interfaces/MosaicState';
-import { MosaicTilesProps } from '@interfaces/MosaicTilesProps';
 import { AppState } from '@interfaces/AppState';
 import { ScrubberState } from '@interfaces/ScrubberState';
 // types
@@ -17,7 +16,7 @@ import type { UploadState, RootState } from '@typescript/types';
 import '@components/MosaicTiles/mosaicTiles.scss';
 
 
-const MosaicTiles: React.FC<MosaicTilesProps> = () => {
+const MosaicTiles: React.FC = () => {
   const dispatch = useDispatch();
   const animationFrameIdRef = useRef<number>(0);
   const readyTimerRef = useRef<ReturnType<typeof setTimeout>>();
@@ -51,7 +50,7 @@ const MosaicTiles: React.FC<MosaicTilesProps> = () => {
         cancelAnimation();
         dispatch(setMosaicPhase({ mosaicPhase: MosaicPhaseEnum.ANIMATION_STOPPED}));
         break;
-      case MosaicPhaseEnum.ANIMATION_STOPPED:
+      case MosaicPhaseEnum.ANIMATION_STOPPED: {
         const newMosaicTiles: Array<MosaicTile> = [];
         for (let tileIndex = 0; tileIndex < numTiles; tileIndex++) {
           const newMosaicTile = new MosaicTile({
@@ -68,6 +67,7 @@ const MosaicTiles: React.FC<MosaicTilesProps> = () => {
         drawGrid();
         dispatch(setMosaicPhase({ mosaicPhase: MosaicPhaseEnum.TILES_UPDATED }));
         break;
+      }
       case MosaicPhaseEnum.TILES_UPDATED:
         waitUntilAnimationIsReady();
         break;

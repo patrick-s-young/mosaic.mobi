@@ -13,8 +13,7 @@ export const createFfmpegFilterComplexStr =  ({
   outputDuration,
   outputFps,
   outputSize,
-  bgFrameHue,
-  preCropStr
+  bgFrameHue
 }) => {
   let ffmpegFilterComplexStr = '';
 
@@ -27,7 +26,6 @@ export const createFfmpegFilterComplexStr =  ({
   /////////////////////////////
   // CREATE BASE AND BG
   ffmpegFilterComplexStr += `nullsrc=size=${outputSize}:duration=${outputDuration}:rate=${outputFps} [base];\n`;
-  //ffmpegFilterComplexStr += `[0:v] ${preCropStr}trim=start=${bgFrameStart}:duration=0.05, setpts=PTS-STARTPTS${bgFrameHue} [bg_frame];\n`;
   ffmpegFilterComplexStr += `[0:v]${bgFrameHue}[bg_frame];\n`;
   ffmpegFilterComplexStr += `[base][bg_frame] overlay [bg];\n`;
 
@@ -35,7 +33,7 @@ export const createFfmpegFilterComplexStr =  ({
   ////////////////////////////////////////
   // TRIM, SCALE, CROP, SETPTS, FADE IN, FADE OUT
   let trimInterval = (inputDuration - fadeInToOutDuration) / panelCount ;
-  ffmpegFilterComplexStr += createTrimFilter(panelCount, trimInterval, preCropStr, CROP_DIMENSIONS, SCALE_DIMENSIONS);
+  ffmpegFilterComplexStr += createTrimFilter(panelCount, trimInterval, CROP_DIMENSIONS, SCALE_DIMENSIONS);
 
   /////////////////////////////////////////
   // SPLIT
