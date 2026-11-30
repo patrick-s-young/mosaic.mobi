@@ -8,6 +8,13 @@ let dir: string;
 let service: S3Service;
 let send: ReturnType<typeof vi.fn>;
 
+// a stand-in for S3 that reads each file to the end, as the real one does, so
+// no file is still being opened when a test deletes its folder
+const fakeS3 = async (command: any) => {
+  for await (const chunk of command.input.Body) void chunk;
+  return {};
+};
+
 // the keys sent to S3 since the last check
 const sentKeys = () => {
   const keys = send.mock.calls.map(([command]) => command.input.Key);
@@ -20,8 +27,7 @@ beforeEach(() => {
   writeFileSync(join(dir, 'upload.mov'), 'original video');
   writeFileSync(join(dir, 'manifest.json'), '{"renders":[]}');
   service = new S3Service();
-  // a stand-in for S3 that closes each file instead of reading it
-  send = vi.fn(async (command) => { command.input.Body?.destroy?.(); return {}; });
+  send = vi.fn(fakeS3);
   (service as any).client = { send };
 });
 
@@ -71,7 +77,10 @@ describe('S3Service.uploadAsset', () => {
   });
 
   it('does not count a failed upload as done', async () => {
-    send.mockRejectedValueOnce(new Error('network'));
+    send.mockImplementationOnce(async (command: any) => {
+      await fakeS3(command);
+      throw new Error('network');
+    });
     await expect(service.uploadAsset('a1', dir, ['upload.mov'])).rejects.toThrow('network');
     sentKeys();
     await service.uploadAsset('a1', dir, ['upload.mov']);
