@@ -1,0 +1,4 @@
+node_modules
+.clips
+test-results
+playwright-report

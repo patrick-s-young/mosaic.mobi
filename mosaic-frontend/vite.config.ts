@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react-swc'
 import { fileURLToPath } from 'node:url'
@@ -29,6 +30,12 @@ export default defineConfig({
       '@interfaces': resolve(__dirname, './src/typescript/interfaces'),
       '@typescript': resolve(__dirname, './src/typescript'),
     }
+  },
+  // unit tests live in test/, outside src, so the app's type-check and build
+  // don't include them
+  test: {
+    environment: 'jsdom',
+    include: ['test/**/*.test.{ts,tsx}']
   }
 })
 
