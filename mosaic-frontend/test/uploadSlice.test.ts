@@ -7,7 +7,7 @@ import { getAspectHeight, MAX_VIDEO_UPLOAD_DURATION } from '@/app.config';
 const file = new File(['x'], 'clip.mp4', { type: 'video/mp4' });
 const initial = reducer(undefined, { type: '@@init' });
 const validated = (seconds: number) =>
-  reducer(initial, preUploadValidation.fulfilled({ uploadDuration: seconds, selectedFile: file } as any, 'request', file as any));
+  reducer(initial, preUploadValidation.fulfilled({ uploadDuration: seconds, selectedFile: file }, 'request', file));
 
 describe('upload slice', () => {
   it('sends a short video straight away', () => {
@@ -33,7 +33,7 @@ describe('upload slice', () => {
 
   it('goes back to the upload prompt, not an error, when the upload is cancelled', () => {
     const aborted = uploadUserVideo.rejected(null, 'request', { file, trimStart: 0 }, undefined);
-    (aborted.meta as any).aborted = true;
+    (aborted.meta as { aborted: boolean }).aborted = true;
     const state = reducer(validated(9), aborted);
     expect(state.uploadPhase).toBe(UploadPhaseEnum.PROMPT);
     expect(state.failure).toBeUndefined();

@@ -17,13 +17,13 @@ export const getSessionId = (): string => {
   if (sessionId) return sessionId;
   try {
     sessionId = sessionStorage.getItem(SESSION_STORAGE_KEY) ?? undefined;
-  } catch (err) {
+  } catch {
     // storage can be blocked; the ID then just lasts for this page load
   }
   sessionId = sessionId ?? createSessionId();
   try {
     sessionStorage.setItem(SESSION_STORAGE_KEY, sessionId);
-  } catch (err) {
+  } catch {
     // see above
   }
   return sessionId;

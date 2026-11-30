@@ -40,15 +40,16 @@ export default class ManifestService {
     fs.writeFileSync(this.manifestPath(assetID), JSON.stringify(manifest, null, 2));
   }
 
-  // called right after upload; writes the manifest immediately so the
-  // response isn't blocked, then fills in geolocation asynchronously
+  // called right after upload; the country comes from a local database, so
+  // looking it up doesn't hold up the response
   public createManifest (req: Request, res: Response, next: any) {
     const assetID = res.locals.assetID;
+    const clientIp = req.ip?.replace(/^::ffff:/, '') ?? '';
     const manifest: Manifest = {
       assetID: String(assetID),
       sessionId: failureLog.sessionIdFrom(req),
       uploadedAt: new Date().toISOString(),
-      location: { country: null, region: null, city: null },
+      location: this.geoService.lookupLocation(clientIp),
       renders: []
     };
     try {
@@ -57,14 +58,6 @@ export default class ManifestService {
       console.log(`ManifestService.createManifest write err: ${err}`);
     }
     next();
-
-    const clientIp = req.ip?.replace(/^::ffff:/, '') ?? '';
-    this.geoService.lookupLocation(clientIp).then((location) => {
-      const current = this.readManifest(assetID);
-      if (!current) return;
-      current.location = location;
-      this.writeManifest(assetID, current);
-    });
   }
 
   // called after a successful render (cache hit or fresh encode); records the edit choice made

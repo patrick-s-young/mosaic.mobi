@@ -3,6 +3,10 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import env from '../../environment';
 const fs = require('fs');
 
+// S3 key -> the size and modified time of the file last uploaded there; shared
+// by every S3Service, since the export route and the archive sweep each have one
+const archivedVersions = new Map<string, string>();
+
 export default class S3Service {
   private client: S3Client;
   private bucket: string;
@@ -17,16 +21,38 @@ export default class S3Service {
     return `assets/${assetID}/${filename}`;
   }
 
+  // Uploads the files that aren't already in S3 as they are now. Every export
+  // archives its asset, and the hourly sweep archives it again before deleting
+  // the local copy, so without this the original video went up again each time.
+  // The record is kept for this process only: after a restart, files go up once more.
   public async uploadAsset(assetID: string, localDir: string, filenames: string[]): Promise<void> {
     for (const filename of filenames) {
       const localPath = `${localDir}/${filename}`;
-      if (!fs.existsSync(localPath)) continue;
-      const body = fs.readFileSync(localPath);
+      let stats;
+      try {
+        stats = fs.statSync(localPath);
+      } catch {
+        continue;
+      }
+      const key = this.assetKey(assetID, filename);
+      const version = `${stats.size}:${stats.mtimeMs}`;
+      if (archivedVersions.get(key) === version) continue;
+      // streamed, so a large original isn't read into memory first
       await this.client.send(new PutObjectCommand({
         Bucket: this.bucket,
-        Key: this.assetKey(assetID, filename),
-        Body: body
+        Key: key,
+        Body: fs.createReadStream(localPath),
+        ContentLength: stats.size
       }));
+      archivedVersions.set(key, version);
+    }
+  }
+
+  // called once an asset's local copy is deleted, so the record doesn't grow forever
+  public forgetAsset(assetID: string): void {
+    const prefix = this.assetKey(assetID, '');
+    for (const key of archivedVersions.keys()) {
+      if (key.startsWith(prefix)) archivedVersions.delete(key);
     }
   }
 

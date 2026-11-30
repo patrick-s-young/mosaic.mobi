@@ -30,7 +30,7 @@ export const colourAt = (path: string, seconds: number): 'red' | 'blue' | string
 
 // Every test sends its own made-up private address, so the per-visitor rate
 // limits never block a test run. nginx adds its own hop after it, and the
-// backend trusts two. Private addresses also skip the location lookup.
+// backend trusts two. Private addresses are never in the location database.
 export const visitorAddress = () =>
   `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${1 + Math.floor(Math.random() * 250)}`;
 

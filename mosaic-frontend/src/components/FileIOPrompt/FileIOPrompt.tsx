@@ -49,7 +49,7 @@ const FileIOPrompt = ({
 
   useEffect(() => {
     socket = socket ?? io({ auth: { sessionId: getSessionId() } });
-    const onProgress = (data: any) => {
+    const onProgress = (data: { actionName: string, currentFrame: number | string, totalFrames: number | string }) => {
       if (!isActiveRef.current) return;
       setProgressFrames({actionName: data.actionName, currentFrame: Number(data.currentFrame), totalFrames: Number(data.totalFrames)});
     };

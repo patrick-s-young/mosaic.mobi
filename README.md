@@ -63,6 +63,10 @@ FFmpeg work goes through one queue, so the server only runs as many uploads and 
 - `FFMPEG_MAX_WAITING` and `FFMPEG_MAX_WAIT_MS`: how many requests may wait, and for how long (defaults 8 and 25000)
 - `TRUST_PROXY_HOPS`: proxies in front of the backend that add to `X-Forwarded-For`, used to find each visitor's address (default 2: the load balancer and nginx)
 
+Each upload records the visitor's country, looked up on the server in [DB-IP](https://db-ip.com)'s free country database (CC BY 4.0), so addresses aren't sent to any outside service. The backend image downloads the current month's database when it's built. If the download fails, the build carries on, uploads record no country, and the backend says so in its log at startup. `GEO_DB_PATH` points the backend at a different copy of the database.
+
+Archived assets go to S3 when they're exported and before the hourly sweep deletes the local copy. Only files that are new or have changed since the last upload are sent.
+
 
 ## Running Locally
 ```
@@ -85,6 +89,7 @@ To run the containers on Docker Hub, run `docker compose up` from the root direc
 
 ## Tests
 - **Unit tests:** `npm test` in `mosaic-backend` and in `mosaic-frontend` (Vitest).
+- **Lint:** `npm run lint` in `mosaic-frontend` (ESLint).
 - **Type-check:** `npm run typecheck` in `mosaic-backend`. In `mosaic-frontend`, `npm run build` type-checks and then builds.
 - **End-to-end tests:** Playwright tests against the running docker stack. See [e2e/README.md](e2e/README.md).
 

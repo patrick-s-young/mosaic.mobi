@@ -8,10 +8,13 @@ import { setRenderDownloadProgress } from './assetLoading';
 import type { Failure } from '@typescript/types';
 
 // the response type is a blob, so a JSON error body has to be read back out of it
-const failureFrom = async (err: any): Promise<Failure> => {
-  const status: number | undefined = err?.response?.status;
+type BlobErrorResponse = { response?: { status?: number, data?: Blob } };
+
+const failureFrom = async (err: unknown): Promise<Failure> => {
+  const response = (err as BlobErrorResponse | null)?.response;
+  const status = response?.status;
   if (!status) return { stage: 'render', reason: 'network', detail: String(err) };
-  const data = await err.response.data?.text?.().then(JSON.parse).catch(() => null);
+  const data = await response.data?.text?.().then(JSON.parse).catch(() => null);
   return {
     stage: 'render',
     reason: data?.reason ?? failureReasonForStatus(status),
@@ -46,7 +49,7 @@ export const renderMosaic = createAsyncThunk<
         output_kb: Math.round(((response.data?.size ?? 0) / 1024))
       });
       return { renderBlob: response.data };
-    } catch (err: any) {
+    } catch (err) {
       if (signal.aborted) return rejectWithValue({ stage: 'render', reason: 'cancelled' });
       const failure = await failureFrom(err);
       logEvent(AnalyticsEvent.RENDER_ERROR, {

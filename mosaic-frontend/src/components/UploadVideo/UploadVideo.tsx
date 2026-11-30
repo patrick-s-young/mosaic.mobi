@@ -18,7 +18,7 @@ import { setNavPhase } from '@components/Navigation/nav.slice';
 import { setVideoUploadCount } from '@components/Scrubber/scrubber.slice';
 // components
 import PopOver from '@components/PopOver/PopOver';
-import SlideInOut from '@components/SideInOut/SlideInOut';
+import SlideInOut from '@components/SlideInOut/SlideInOut';
 import FileIOPrompt from '@components/FileIOPrompt/FileIOPrompt';
 import TrimVideo from '@components/UploadVideo/TrimVideo';
 import { failureMessage } from '@components/FileIOPrompt/fileIOPrompt.config';

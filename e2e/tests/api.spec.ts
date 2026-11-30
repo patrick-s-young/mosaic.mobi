@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { CLIPS, inBackend, visitorAddress } from '../helpers';
+import { CLIPS, inBackend, videoDir, visitorAddress } from '../helpers';
 
 // requests sent straight to the API, the way a script rather than the app might
 test.describe('API', () => {
@@ -36,6 +36,15 @@ test.describe('API', () => {
     const response = await request.post('/uploadvideo', { headers: headers(), multipart: { trimStart: '5', myFile: clip() } });
     expect(response.status()).toBe(422);
     expect(await response.json()).toMatchObject({ reason: 'too_short' });
+  });
+
+  test('records the country of an upload from the database in the image, not an outside service', async ({ request }) => {
+    // a public address (Google's DNS), so it's in the database; private ones never are
+    const response = await request.post('/uploadvideo', { headers: { 'X-Forwarded-For': '8.8.8.8' }, multipart: { trimStart: '0', myFile: clip() } });
+    expect(response.status()).toBe(200);
+    const { assetID } = await response.json();
+    const manifest = JSON.parse(inBackend(`cat ${videoDir(assetID)}/manifest.json`));
+    expect(manifest.location).toEqual({ country: 'United States', region: null, city: null });
   });
 
   test('limits uploads per visitor, before reading the file', async ({ request }) => {

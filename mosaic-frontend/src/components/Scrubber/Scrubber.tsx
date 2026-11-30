@@ -3,12 +3,11 @@ import { useRef, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import type { UploadState, RootState } from '@typescript/types';
 import { ScrubberState } from '@interfaces/ScrubberState';
-import { ScrubberProps } from '@interfaces/ScrubberProps';
 import { AppState } from '@interfaces/AppState';
 import { getAspectHeight } from '@/app.config';
 import '@components/Scrubber/scrubber.css';
 
-const Scrubber: React.FC<ScrubberProps> = (): React.JSX.Element => {
+const Scrubber: React.FC = (): React.JSX.Element => {
   const imgRef = useRef<HTMLImageElement | null>(null);
   const { imageURLs, imageURLs9x16 } = useSelector<RootState, UploadState>((state) => state.upload);
   const { canvasWidth, aspectRatio } = useSelector<RootState, AppState>((state) => state.app);

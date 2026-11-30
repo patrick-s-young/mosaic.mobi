@@ -10,8 +10,7 @@ const buildGraph = (panelCount: number, outputSize: string) => createFfmpegFilte
   outputDuration: 15.0,
   outputFps: 25,
   outputSize,
-  bgFrameHue: 'hue=s=0.1',
-  preCropStr: ''
+  bgFrameHue: 'hue=s=0.1'
 });
 
 // splits a filter graph into chains and lists the [labels] each one reads and writes

@@ -36,7 +36,7 @@ const App: React.FC = () => {
   const { navPhase } = useSelector<RootState, NavState>((state) => state.nav);
   const { mosaicPhase } = useSelector<RootState, MosaicState>((state) => state.mosaic as MosaicState);
   const { appPhase, aspectRatio, uiVisible } = useSelector<RootState, AppState>((state) => state.app);
-  const [isInAppBrowser, _ ] = useState(window.navigator.userAgent.indexOf('Instagram') > -1);
+  const [isInAppBrowser] = useState(window.navigator.userAgent.indexOf('Instagram') > -1);
   const is9x16 = aspectRatio === '9x16';
   const isWaitingForFirstVideo = mosaicPhase === MosaicPhaseEnum.WAITING_FOR_VIDEO;
   const layout = useLayout();
@@ -150,7 +150,6 @@ const App: React.FC = () => {
                   </svg>
                 </button>
               }
-              {/* debug tool: <MobileDisplayLog /> */}
               <ScrubberSlider width={layout.controlsWidth} />
               <MosaicSelector width={layout.controlsWidth} />
               <Navigation

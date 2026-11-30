@@ -343,9 +343,6 @@ export default class FFmpegService {
     const aspectRatio: AspectRatio = res.locals.aspectRatio === '9x16' ? '9x16' : '1x1';
     const { size: outputSize, cropped: croppedName } = ASPECT_OUTPUT[aspectRatio];
 
-    const duration = res.locals.videoUpload.duration - 1;
-    const frameInterval = duration / 18;
-    const bgFrameStart = (res.locals.currentScrubberFrame - 1) * frameInterval;
     const inputDuration = res.locals.videoUpload.duration;
     const outputFps = 25;
     const filterParams = {
@@ -356,7 +353,6 @@ export default class FFmpegService {
       outputFps,
       outputSize,
       bgFrameHue: 'hue=s=0.1',
-      preCropStr: '',
       inputDuration
     }
     // the rendered output always has a fixed duration/frame rate regardless of

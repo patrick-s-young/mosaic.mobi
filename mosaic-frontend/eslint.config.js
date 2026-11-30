@@ -13,15 +13,14 @@ export default tseslint.config(
       ecmaVersion: 2020,
       globals: globals.browser,
     },
-    parserOptions: {
-      tsconfigRootDir: __dirname,
-    },
     plugins: {
       'react-hooks': reactHooks,
       'react-refresh': reactRefresh,
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      // a leading underscore marks a parameter that has to be there but isn't used
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       'react-refresh/only-export-components': [
         'warn',
         { allowConstantExport: true },

@@ -17,7 +17,6 @@ class MosaicTile implements Partial<MosaicTileProps> {
   _inPoint: number;
   _nextEventIndex: number = 0;
   _nextEventTime: number = 0;
-  _seeking: boolean = true;
   _tileAnimEvents: TileAnimEvents = [];
   _video: HTMLVideoElement = document.createElement('video');
 
@@ -80,8 +79,7 @@ class MosaicTile implements Partial<MosaicTileProps> {
   }
 
   // Private methods
-  // @ts-ignore: error TS6133: 'timeStamp' is declared but its value is never read.
-  _renderFrame(timeStamp: DOMHighResTimeStamp) {}
+  _renderFrame(_timeStamp: DOMHighResTimeStamp) {}
 
   _fadeIn(timeStamp: DOMHighResTimeStamp) {
     const timeElapsed = timeStamp - this._fadeInStartTime;
@@ -115,8 +113,7 @@ class MosaicTile implements Partial<MosaicTileProps> {
       this._renderFrame = this._wait;
     }
   }
-  // @ts-ignore: error TS6133: 'timeStamp' is declared but its value is never read.
-  _wait(timeStamp: DOMHighResTimeStamp) {}
+  _wait(_timeStamp: DOMHighResTimeStamp) {}
   
   _drawImage() {
     this._context.clearRect(
@@ -159,12 +156,6 @@ class MosaicTile implements Partial<MosaicTileProps> {
     this._video.setAttribute('playsinline', 'playsinline');
     this._video.oncanplaythrough = () => {
       this._canPlayThrough = true;
-    }
-    this._video.onseeking = () => {
-      this._seeking = true;
-    }
-    this._video.onseeked = () => {
-      this._seeking = false;
     }
   }
 }
