@@ -35,6 +35,22 @@ const AUDIO_FADE_SECONDS = 1;
 // the previews 24, so the extra frames of a 60 fps or slow-motion clip only cost
 // memory (about 320 MB more per render at 60 fps).
 const MAX_SOURCE_FPS = 30;
+// Encoder settings, chosen on real iPhone 1080p clips with the container pinned
+// to two cores like the server (Nov 2026). Against a near-lossless export the
+// old ones (crop ultrafast/28, default-quality JPEG background, export
+// veryfast/26) scored 14.4-16.1 dB SSIM; these score 16.5-18.2 dB. On a 12 s
+// clip, uploads took 8.4-8.9 s instead of 6.9 s and exports about 0.2 s longer,
+// with no more memory; exports are about 45% larger (about 5 MB for 15 s).
+// - the crops every export is made from, so their quality carries through. CRF
+//   20 scored another 0.5 dB but added about 1 s more to each upload, and a
+//   slower preset (superfast) doubled the time and memory for no gain.
+const CROP_ENCODE = ['-preset', 'ultrafast', '-crf', '23'];
+// - the export itself
+const EXPORT_ENCODE = ['-preset', 'veryfast', '-crf', '23'];
+// - the export's background frame: q2 measured the same as the best JPEG. The
+//   editor's own frames keep FFmpeg's default quality, as they're downloaded
+//   to the phone (about 45 KB each rather than 170 KB).
+const EXPORT_BACKGROUND_JPEG_QUALITY = '2';
 
 
 interface FfmpegResult {
@@ -241,7 +257,7 @@ export default class FFmpegService {
 
     // runFfmpeg caps the last output's encoder threads; the first output's cap
     // is given here
-    const encode = ['-pix_fmt', 'yuv420p', '-preset', 'ultrafast', '-crf', '28', '-an'];
+    const encode = ['-pix_fmt', 'yuv420p', ...CROP_ENCODE, '-an'];
     const result = await this.runFfmpeg(
       [
         ...this.trimInput(res), '-i', inputPath,
@@ -296,25 +312,32 @@ export default class FFmpegService {
     return false;
   }
 
-  // desaturated scrubber background frames for each aspect ratio (imgNNN.jpg and imgNNN_9x16.jpg)
+  // desaturated background frames for each aspect ratio: imgNNN.jpg and
+  // imgNNN_9x16.jpg for the editor, and the same frames at high quality,
+  // bgNNN.jpg and bgNNN_9x16.jpg, for the export. One decode writes both sets,
+  // so they're always the same moments.
   public async exportFrames (req: Request, res: Response, next: any) {
     const assetID = res.locals.assetID
     const dir = `${env.getVolumnPath()}/${assetID}`;
     const { duration } = res.locals.videoUpload;
     const frameInterval = 18 / (duration - 1);
     const totalFrames = Math.round(Number(duration) * frameInterval);
+    const frames = (suffix: string) => {
+      const pick = ['-vf', 'hue=s=0.1', '-r', frameInterval.toString()];
+      return [
+        '-i', `${dir}/${suffix ? 'cropped_9x16' : 'cropped'}.mov`,
+        ...pick, '-threads', String(FFMPEG_THREADS), `${dir}/img%03d${suffix}.jpg`,
+        ...pick, '-q:v', EXPORT_BACKGROUND_JPEG_QUALITY, `${dir}/bg%03d${suffix}.jpg`
+      ];
+    };
 
     const results = await Promise.all([
       this.runFfmpeg(
-        ['-i', `${dir}/cropped.mov`, '-vf', 'hue=s=0.1', '-r', frameInterval.toString(), '-preset', 'ultrafast', '-crf', '28', `${dir}/img%03d.jpg`],
+        frames(''),
         (frame) => this.emitProgress(req, { actionName: 'Exporting', currentFrame: frame, totalFrames }),
         res
       ),
-      this.runFfmpeg(
-        ['-i', `${dir}/cropped_9x16.mov`, '-vf', 'hue=s=0.1', '-r', frameInterval.toString(), '-preset', 'ultrafast', '-crf', '28', `${dir}/img%03d_9x16.jpg`],
-        undefined,
-        res
-      )
+      this.runFfmpeg(frames('_9x16'), undefined, res)
     ]);
     if (this.failedFfmpeg(req, res, 'processing', 'export', results)) return;
 
@@ -366,7 +389,10 @@ export default class FFmpegService {
     // background frames carry a _9x16 suffix, which the backend owns
     const baseFrame = String(res.locals.currentScrubberFrame);
     const bgFrameName = aspectRatio === '9x16' ? baseFrame.replace(/\.jpg$/i, '_9x16.jpg') : baseFrame;
-    const bgImagePath = `${outputDirectory}/${bgFrameName}`;
+    // the high-quality copy of that frame; uploads from before it existed, and
+    // the bundled demo, only have the editor's copy
+    const exportFramePath = `${outputDirectory}/${bgFrameName.replace(/^img/, 'bg')}`;
+    const bgImagePath = fs.existsSync(exportFramePath) ? exportFramePath : `${outputDirectory}/${bgFrameName}`;
     // cache key is aspect ratio + source video (assetID) + background frame +
     // tile pattern; an identical combination has already produced this exact
     // output, so it's safe to reuse instead of re-encoding
@@ -375,10 +401,10 @@ export default class FFmpegService {
     // changes visually (e.g. the white grid) so pre-change cached renders are
     // never reused for identical source/frame/tile params. 'h' = grid lines, and
     // drops renders cached before ffmpeg's exit status was checked, which may be
-    // corrupt.
+    // corrupt. 'i' = the higher-quality encoder settings.
     const audioPath = `${outputDirectory}/audio.m4a`;
     const withSound = res.locals.sound === '1' && fs.existsSync(audioPath);
-    const outputFilename = `mosaic_h_${aspectRatio}_${res.locals.numTiles}_${scrubberFrameBase}${withSound ? '_sound' : ''}.mp4`;
+    const outputFilename = `mosaic_i_${aspectRatio}_${res.locals.numTiles}_${scrubberFrameBase}${withSound ? '_sound' : ''}.mp4`;
     const outputPath = `${outputDirectory}/${outputFilename}`;
     const thumbnailFilename = outputFilename.replace(/\.mp4$/, '.jpg');
     const thumbnailPath = `${outputDirectory}/${thumbnailFilename}`;
@@ -410,7 +436,7 @@ export default class FFmpegService {
         // the background is a JPEG, which is full range, and FFmpeg 8 carries
         // that through to the export. Standard (limited) range plays the same
         // everywhere, including players that ignore the range flag.
-        '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-movflags', '+faststart', '-preset', 'veryfast', '-crf', '26', '-map', '[out]',
+        '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-movflags', '+faststart', ...EXPORT_ENCODE, '-map', '[out]',
         // the sound plays from the start and loops to fill the export
         ...(withSound
           ? ['-map', '2:a', '-af', `afade=t=out:st=${filterParams.outputDuration - AUDIO_FADE_SECONDS}:d=${AUDIO_FADE_SECONDS}`, '-c:a', 'aac', '-b:a', '160k', '-t', String(filterParams.outputDuration)]
