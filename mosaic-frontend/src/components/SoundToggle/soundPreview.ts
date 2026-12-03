@@ -7,7 +7,8 @@ audio.loop = true;
 let isWanted = false;
 let isAnimating = false;
 let cycleStartedAt = 0;
-let hiddenAt = 0;
+let isHeld = false;
+let heldAt = 0;
 
 const play = () => {
   audio.play().catch(() => {
@@ -48,14 +49,19 @@ export const markCycleStart = () => {
   play();
 };
 
-// the tile clock stops while the tab is hidden, so the sound stops with it and
-// the cycle is shifted to pick up where they both left off
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
-    hiddenAt = performance.now();
-    audio.pause();
-  } else {
-    cycleStartedAt += performance.now() - hiddenAt;
-    if (isWanted && isAnimating) play();
-  }
-});
+// the tile clock stops while the preview is held (tab hidden or a sheet open),
+// so the sound stops with it and the cycle is shifted to pick up where they
+// both left off
+export const holdSoundPreview = () => {
+  if (isHeld) return;
+  isHeld = true;
+  heldAt = performance.now();
+  audio.pause();
+};
+
+export const releaseSoundPreview = () => {
+  if (!isHeld) return;
+  isHeld = false;
+  cycleStartedAt += performance.now() - heldAt;
+  if (isWanted && isAnimating) play();
+};
