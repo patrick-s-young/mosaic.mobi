@@ -66,6 +66,18 @@ class MosaicTile implements Partial<MosaicTileProps> {
     this._renderFrame(timeStamp);
   }
 
+  // stops decoding while the preview can't be seen; the video stays loaded so
+  // the preview carries on at once
+  pause() {
+    this._video.pause();
+  }
+
+  // only a tile that's on screen needs its video running; a waiting tile is
+  // started again at its next event
+  resume() {
+    if (this._renderFrame !== this._wait) this._video.play().catch(() => {});
+  }
+
   clearAnimation() {
     this._renderFrame = this._wait;
     this._video.removeAttribute('src');

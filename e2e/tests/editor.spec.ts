@@ -120,3 +120,66 @@ test('the layout follows a rotation', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   expect(await offScreenControls(page)).toEqual([]);
 });
+
+// counts the preview's canvas draws and keeps every video the page makes, so a
+// test can see whether the preview is still drawing and decoding
+const watchPreview = (page: Page) => page.addInitScript(() => {
+  const watched = window as unknown as { draws: number; videos: HTMLVideoElement[] };
+  watched.draws = 0;
+  watched.videos = [];
+  const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+  CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
+    watched.draws++;
+    return (drawImage as (...a: unknown[]) => void).apply(this, args);
+  };
+  const createElement = document.createElement.bind(document);
+  document.createElement = ((tag: string, options?: ElementCreationOptions) => {
+    const element = createElement(tag, options);
+    if (tag === 'video') watched.videos.push(element as HTMLVideoElement);
+    return element;
+  }) as typeof document.createElement;
+});
+
+// draws over one second, and how many loaded videos are playing at the end
+const previewActivity = (page: Page) => page.evaluate(async () => {
+  const watched = window as unknown as { draws: number; videos: HTMLVideoElement[] };
+  const before = watched.draws;
+  await new Promise((done) => setTimeout(done, 1000));
+  return {
+    draws: watched.draws - before,
+    playing: watched.videos.filter((video) => video.getAttribute('src') && !video.paused).length
+  };
+});
+
+const expectPreviewRunning = async (page: Page) => {
+  // a tile is drawn for 2 of every few seconds, so allow for a quiet moment
+  await expect.poll(async () => {
+    const { draws, playing } = await previewActivity(page);
+    return draws > 0 && playing > 0;
+  }, { timeout: 20_000 }).toBe(true);
+};
+
+const setTabHidden = (page: Page, hidden: boolean) => page.evaluate((hidden) => {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
+  document.dispatchEvent(new Event('visibilitychange'));
+}, hidden);
+
+test('the preview stops behind the upload sheet and in a hidden tab, then carries on', async ({ page }) => {
+  await watchPreview(page);
+  await page.goto('/');
+  await waitForEditor(page);
+  await expectPreviewRunning(page);
+
+  await nav(page, 'UPLOAD').click();
+  const sheet = await expectPrompt(page, 'UPLOAD VIDEO');
+  expect(await previewActivity(page)).toEqual({ draws: 0, playing: 0 });
+  await sheet.getByRole('button', { name: 'CANCEL' }).click();
+  await waitForEditor(page);
+  await expectPreviewRunning(page);
+
+  await setTabHidden(page, true);
+  expect(await previewActivity(page)).toEqual({ draws: 0, playing: 0 });
+  await setTabHidden(page, false);
+  await expectPreviewRunning(page);
+});
