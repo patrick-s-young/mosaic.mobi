@@ -19,8 +19,12 @@ test('upload a video with sound, export it, and get a standard 9:16 MP4 with the
   expect(probe(`${dir}/cropped_9x16.mov`, 'stream=width,height')).toBe('1080,1920');
   expect(probe(`${dir}/resized_9x16.mov`, 'stream=width,height')).toBe('320,576');
   expect(Number(inBackend(`ls ${dir} | grep -cE '^img[0-9]{3}_9x16\\.jpg$'`))).toBeGreaterThanOrEqual(20);
-  // and the same frames at high quality, which only the export uses
+  // the editor's background frames are half size, as phones download them
+  expect(probe(`${dir}/img011_9x16.jpg`, 'stream=width,height')).toBe('540,960');
+  expect(probe(`${dir}/img011.jpg`, 'stream=width,height')).toBe('540,540');
+  // and the same frames at full size and high quality, which only the export uses
   expect(Number(inBackend(`ls ${dir} | grep -cE '^bg[0-9]{3}(_9x16)?\\.jpg$'`))).toBeGreaterThanOrEqual(40);
+  expect(probe(`${dir}/bg011_9x16.jpg`, 'stream=width,height')).toBe('1080,1920');
   const size = (file: string) => Number(inBackend(`stat -c %s ${dir}/${file}`));
   expect(size('bg011_9x16.jpg')).toBeGreaterThan(size('img011_9x16.jpg'));
 
