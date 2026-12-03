@@ -47,10 +47,15 @@ const MAX_SOURCE_FPS = 30;
 const CROP_ENCODE = ['-preset', 'ultrafast', '-crf', '23'];
 // - the export itself
 const EXPORT_ENCODE = ['-preset', 'veryfast', '-crf', '23'];
-// - the export's background frame: q2 measured the same as the best JPEG. The
-//   editor's own frames keep FFmpeg's default quality, as they're downloaded
-//   to the phone (about 45 KB each rather than 170 KB).
+// - the export's background frame: q2 measured the same as the best JPEG
 const EXPORT_BACKGROUND_JPEG_QUALITY = '2';
+// - the editor's background frames, which every phone downloads (20 per
+//   format). At 1080 wide they were a bigger download than the preview video.
+//   540 wide at q3 is about half the size (35-43 KB per 9:16 frame instead of
+//   79-86 KB) and looked the same on an iPhone-sized screen behind the tiles.
+//   A fixed quality also keeps short clips' frames as good as long ones'.
+const EDITOR_BACKGROUND_FILTER = 'scale=540:-2:flags=lanczos';
+const EDITOR_BACKGROUND_JPEG_QUALITY = '3';
 
 
 interface FfmpegResult {
@@ -313,9 +318,9 @@ export default class FFmpegService {
   }
 
   // desaturated background frames for each aspect ratio: imgNNN.jpg and
-  // imgNNN_9x16.jpg for the editor, and the same frames at high quality,
-  // bgNNN.jpg and bgNNN_9x16.jpg, for the export. One decode writes both sets,
-  // so they're always the same moments.
+  // imgNNN_9x16.jpg, 540 wide, for the editor, and the same frames at full
+  // size and high quality, bgNNN.jpg and bgNNN_9x16.jpg, for the export. One
+  // decode writes both sets, so they're always the same moments.
   public async exportFrames (req: Request, res: Response, next: any) {
     const assetID = res.locals.assetID
     const dir = `${env.getVolumnPath()}/${assetID}`;
@@ -323,11 +328,12 @@ export default class FFmpegService {
     const frameInterval = 18 / (duration - 1);
     const totalFrames = Math.round(Number(duration) * frameInterval);
     const frames = (suffix: string) => {
-      const pick = ['-vf', 'hue=s=0.1', '-r', frameInterval.toString()];
+      const rate = ['-r', frameInterval.toString()];
       return [
         '-i', `${dir}/${suffix ? 'cropped_9x16' : 'cropped'}.mov`,
-        ...pick, '-threads', String(FFMPEG_THREADS), `${dir}/img%03d${suffix}.jpg`,
-        ...pick, '-q:v', EXPORT_BACKGROUND_JPEG_QUALITY, `${dir}/bg%03d${suffix}.jpg`
+        '-vf', `hue=s=0.1,${EDITOR_BACKGROUND_FILTER}`, ...rate, '-q:v', EDITOR_BACKGROUND_JPEG_QUALITY,
+        '-threads', String(FFMPEG_THREADS), `${dir}/img%03d${suffix}.jpg`,
+        '-vf', 'hue=s=0.1', ...rate, '-q:v', EXPORT_BACKGROUND_JPEG_QUALITY, `${dir}/bg%03d${suffix}.jpg`
       ];
     };
 
@@ -389,8 +395,8 @@ export default class FFmpegService {
     // background frames carry a _9x16 suffix, which the backend owns
     const baseFrame = String(res.locals.currentScrubberFrame);
     const bgFrameName = aspectRatio === '9x16' ? baseFrame.replace(/\.jpg$/i, '_9x16.jpg') : baseFrame;
-    // the high-quality copy of that frame; uploads from before it existed, and
-    // the bundled demo, only have the editor's copy
+    // the high-quality copy of that frame; uploads from before it existed only
+    // have the editor's copy, which was full size then
     const exportFramePath = `${outputDirectory}/${bgFrameName.replace(/^img/, 'bg')}`;
     const bgImagePath = fs.existsSync(exportFramePath) ? exportFramePath : `${outputDirectory}/${bgFrameName}`;
     // cache key is aspect ratio + source video (assetID) + background frame +
