@@ -27,6 +27,8 @@
   }
   .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .thumb .placeholder { color: #7a7f87; font-size: 0.75rem; text-align: center; padding: 0.5rem; }
+  /* under the play button, when there's a video but no picture of it */
+  .thumb .placeholder--caption { position: absolute; left: 0; right: 0; bottom: 0.25rem; }
   .thumb .play-overlay {
     position: absolute; inset: 0;
     display: flex; align-items: center; justify-content: center;
@@ -35,6 +37,8 @@
     pointer-events: none;
   }
   .thumb:hover .play-overlay { background: rgba(0,0,0,0.4); }
+  /* nothing to show or play: a plain box rather than a broken image */
+  .thumb--empty { cursor: default; border: 1px dashed #3a3b42; background: transparent; }
   video { width: 120px; height: 120px; object-fit: cover; border-radius: 6px; display: block; }
   h2 { font-size: 1.1rem; margin: 2.5rem 0 1rem; }
   footer { margin-top: 2.5rem; font-size: 0.8rem; }
@@ -91,15 +95,36 @@
     }
 
     function formatLatestEdit(renders) {
-      if (!renders || renders.length === 0) return '<span class="muted">not rendered</span>';
+      if (!renders || renders.length === 0) return '<span class="muted">not exported</span>';
       const latest = renders[renders.length - 1];
       const aspect = latest.aspectRatio === '9x16' ? '9:16' : '1:1';
       return `${latest.numTiles} tiles, ${aspect}, frame ${latest.scrubberFrame}<br><span class="muted">${new Date(latest.renderedAt).toLocaleString()}</span>`;
     }
 
+    // a box with a short message, for a video that was never made or is gone
+    function showEmpty(thumb, message) {
+      thumb.className = 'thumb thumb--empty';
+      thumb.onclick = null;
+      thumb.innerHTML = '';
+      const text = document.createElement('span');
+      text.className = 'placeholder';
+      text.textContent = message;
+      thumb.appendChild(text);
+    }
+
+    function makeEmptyCell(message) {
+      const cell = document.createElement('td');
+      const thumb = document.createElement('div');
+      showEmpty(thumb, message);
+      cell.appendChild(thumb);
+      return cell;
+    }
+
     // renders a thumbnail that swaps itself out for a playing <video> on click.
     // videoFilename is fetched lazily (only when clicked); thumbnailFilename is
-    // fetched immediately so the grid has something to show right away.
+    // fetched immediately so the grid has something to show right away. A
+    // signed link is made whether or not the file exists, so a missing file
+    // only shows up when it fails to load.
     function makeThumbnailCell(assetID, videoFilename, thumbnailFilename) {
       const cell = document.createElement('td');
       const thumb = document.createElement('div');
@@ -107,32 +132,48 @@
       thumb.innerHTML = '<span class="placeholder">Loading...</span>';
       cell.appendChild(thumb);
 
-      fetchSignedUrl(assetID, thumbnailFilename).then((url) => {
-        thumb.innerHTML = '';
-        if (url) {
-          const img = document.createElement('img');
-          img.src = url;
-          thumb.appendChild(img);
-        } else {
-          thumb.innerHTML = '<span class="placeholder">Click to play</span>';
-        }
+      const showPlayButton = () => {
         const overlay = document.createElement('div');
         overlay.className = 'play-overlay';
         overlay.textContent = '▶';
         thumb.appendChild(overlay);
+      };
+
+      fetchSignedUrl(assetID, thumbnailFilename).then((url) => {
+        thumb.innerHTML = '';
+        if (url) {
+          const img = document.createElement('img');
+          img.alt = '';
+          // no thumbnail, but the video may still be there
+          img.onerror = () => {
+            img.remove();
+            thumb.insertAdjacentHTML('afterbegin', '<span class="placeholder placeholder--caption">No preview</span>');
+          };
+          img.src = url;
+          thumb.appendChild(img);
+        } else {
+          thumb.innerHTML = '<span class="placeholder placeholder--caption">No preview</span>';
+        }
+        showPlayButton();
       });
 
       thumb.onclick = async () => {
         thumb.innerHTML = '<span class="placeholder">Loading...</span>';
         const url = await fetchSignedUrl(assetID, videoFilename);
         if (!url) {
-          thumb.innerHTML = '<span class="placeholder">Not available</span>';
+          showEmpty(thumb, 'Video not available');
           return;
         }
         const video = document.createElement('video');
-        video.src = url;
         video.controls = true;
         video.autoplay = true;
+        // the box comes back with a message rather than an empty player
+        video.onerror = () => {
+          const replacement = document.createElement('div');
+          showEmpty(replacement, 'Video not available');
+          video.replaceWith(replacement);
+        };
+        video.src = url;
         thumb.replaceWith(video);
       };
 
@@ -201,11 +242,15 @@
           row.appendChild(editCell);
 
           const latestRender = asset.renders && asset.renders.length ? asset.renders[asset.renders.length - 1] : null;
-          const renderedFilename = (latestRender && latestRender.outputFilename) || 'mosaic.mov';
-          const renderedThumbnailFilename = renderedFilename.replace(/\.(mov|mp4)$/, '.jpg');
 
           row.appendChild(makeThumbnailCell(asset.assetID, 'upload.mov', 'img001.jpg'));
-          row.appendChild(makeThumbnailCell(asset.assetID, renderedFilename, renderedThumbnailFilename));
+          if (latestRender && latestRender.outputFilename) {
+            const renderedFilename = latestRender.outputFilename;
+            const renderedThumbnailFilename = renderedFilename.replace(/\.(mov|mp4)$/, '.jpg');
+            row.appendChild(makeThumbnailCell(asset.assetID, renderedFilename, renderedThumbnailFilename));
+          } else {
+            row.appendChild(makeEmptyCell('Not exported'));
+          }
 
           rows.appendChild(row);
         });
