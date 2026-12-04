@@ -79,7 +79,7 @@ npm install
 
 
 
-To build images and run containers, run `docker compose -f docker-compose-dev.yaml up` from the root directory.
+To build images and run containers, run `docker compose -f docker-compose-dev.yaml up` from the root directory. The admin page is at `http://localhost/admin` (user `admin`, password `local-admin` unless `ADMIN_PASSWORD` is set). Without an admin password the server turns the admin page off.
 
 To update just the UI, run `npm run dev` from the `/mosaic-frontend` directory. Note: you will not be able to upload or render new videos.
 
