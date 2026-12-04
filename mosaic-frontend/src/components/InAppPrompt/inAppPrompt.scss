@@ -1,12 +1,118 @@
+@use '@sass/mosaicVariables' as *;
+@use '@sass/mosaicMixins' as *;
+
 .inAppPrompt {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  height: 100%;
-  background-color: white;
+  @include font-style($size: 17px, $lineHeight: 1.4);
+  position: relative;
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 72px 24px 32px;
+  color: #1f2430;
+  background: $surface-default;
+
+  // points at the app's menu button, which sits just above the page
+  &__pointer {
+    position: absolute;
+    top: 8px;
+    right: 16px;
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    color: $mosaic-purple-dark;
+  }
+  &__arrow {
+    font-size: 34px;
+    line-height: 1;
+    animation: inAppPrompt-nudge 1.4s ease-in-out infinite;
+  }
+  &__menu {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  &__headline {
+    margin: 0 0 12px;
+    color: $mosaic-purple-dark;
+    @include font-style($size: 28px, $weight: 500, $lineHeight: 1.15);
+  }
+  &__reason {
+    margin: 0 0 20px;
+  }
+  &__steps {
+    margin: 0 0 8px;
+    padding-left: 1.4em;
+    font-size: 19px;
+
+    li + li {
+      margin-top: 10px;
+    }
+  }
+  &__key {
+    display: inline-block;
+    min-width: 1.6em;
+    padding: 0 6px;
+    border: 1px solid rgba(123, 31, 162, 0.35);
+    border-radius: $radius-radious-8;
+    color: $mosaic-purple-dark;
+    font-weight: 700;
+    text-align: center;
+  }
+  &__note {
+    margin: 0 0 28px;
+    color: #5b6070;
+    font-size: 15px;
+  }
+
+  &__copy {
+    padding-top: 20px;
+    border-top: 1px solid rgba(123, 31, 162, 0.15);
+
+    p {
+      margin: 0 0 10px;
+    }
+  }
+  &__link {
+    padding: 10px 12px;
+    border-radius: $radius-radious-8;
+    overflow-wrap: anywhere;
+    color: $mosaic-purple-dark;
+    background: rgba(123, 31, 162, 0.07);
+    user-select: all;
+    -webkit-user-select: all;
+  }
+  &__button {
+    width: 100%;
+    min-height: 48px;
+    margin-top: 4px;
+    border: none;
+    border-radius: $radius-radius-full;
+    color: $button-color-default;
+    background: $button-background-default;
+    @include font-style($size: 17px, $weight: 500);
+    letter-spacing: $button-letter-spacing;
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: $focus-ring;
+    }
+  }
+  &__status {
+    min-height: 1.4em;
+    margin-top: 10px !important;
+    color: #5b6070;
+    font-size: 15px;
+  }
 }
 
-.inAppPrompt__img {
-  width: 100%;
+@keyframes inAppPrompt-nudge {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inAppPrompt__arrow {
+    animation: none;
+  }
 }
