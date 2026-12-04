@@ -9,8 +9,19 @@ export class AdminRoutes {
   private s3Service: S3Service = new S3Service();
 
   public route(app: Application) {
+    const password = env.getAdminPassword();
+    // with no password set, basic auth would accept a blank one, which would
+    // open the uploads and their locations to anyone
+    if (!password) {
+      console.log('AdminRoutes: ADMIN_PASSWORD is not set, so the admin page is turned off');
+      app.use('/admin', (req: Request, res: Response) => {
+        res.status(503).send('Admin is turned off: no admin password is set');
+      });
+      return;
+    }
+
     const auth = basicAuth({
-      users: { admin: env.getAdminPassword() },
+      users: { admin: password },
       challenge: true,
       unauthorizedResponse: 'Unauthorized'
     });

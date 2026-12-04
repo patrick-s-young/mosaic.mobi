@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 // have, so the page is the real one and its two API answers are made up here.
 // Signed links point at files the stack does serve (the demo's) or at ones it
 // doesn't, to stand in for files missing from S3.
-test.use({ httpCredentials: { username: 'admin', password: process.env.ADMIN_PASSWORD ?? '' } });
+test.use({ httpCredentials: { username: 'admin', password: process.env.ADMIN_PASSWORD || 'local-admin' } });
 
 const EXISTING = { 'img001.jpg': '/uploads/330055/img011.jpg', 'render.jpg': '/uploads/330055/img011_9x16.jpg', 'render.mp4': '/uploads/330055/resized_9x16.mov' };
 const MISSING = '/uploads/missing-asset/img001.jpg';
