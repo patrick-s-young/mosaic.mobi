@@ -20,6 +20,7 @@ import { setScrubberCanvasWidth } from '@/components/Scrubber/scrubber.slice';
 import { setCanvasWidth, setUiVisible } from './app.slice';
 import { CANVAS_WIDTH, isMobileDevice, POSTER_URL } from './app.config';
 import { useLayout } from './layout';
+import { inAppBrowserName } from './inAppBrowser';
 // interfaces
 import { AppState } from '@interfaces/AppState';
 import { NavState } from '@interfaces/NavState';
@@ -36,7 +37,8 @@ const App: React.FC = () => {
   const { navPhase } = useSelector<RootState, NavState>((state) => state.nav);
   const { mosaicPhase } = useSelector<RootState, MosaicState>((state) => state.mosaic as MosaicState);
   const { appPhase, aspectRatio, uiVisible } = useSelector<RootState, AppState>((state) => state.app);
-  const [isInAppBrowser] = useState(window.navigator.userAgent.indexOf('Instagram') > -1);
+  const [inAppBrowser] = useState(() => inAppBrowserName(window.navigator.userAgent));
+  const isInAppBrowser = inAppBrowser !== null;
   const is9x16 = aspectRatio === '9x16';
   const isWaitingForFirstVideo = mosaicPhase === MosaicPhaseEnum.WAITING_FOR_VIDEO;
   const layout = useLayout();
@@ -57,7 +59,8 @@ const App: React.FC = () => {
     initAnalytics();
     logEvent(AnalyticsEvent.APP_OPEN, {
       device: isMobileDevice ? 'mobile' : 'desktop',
-      default_aspect_ratio: aspectRatio
+      default_aspect_ratio: aspectRatio,
+      in_app_browser: inAppBrowser ?? 'none'
     });
   }, []);
 
@@ -75,7 +78,7 @@ const App: React.FC = () => {
   return (
     <div>
         <AssignDisplay>
-          { isInAppBrowser && <InAppPrompt /> }
+          { isInAppBrowser && <InAppPrompt appName={inAppBrowser} isAndroid={/Android/.test(window.navigator.userAgent)} /> }
           { !isInAppBrowser &&
           <div
             className={[
